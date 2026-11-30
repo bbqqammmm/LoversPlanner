@@ -44,7 +44,7 @@ import { hl, isExpanded, isSectionOpen, matches, setExpanded, setSectionOpen, te
 import {
     cancelQueue, enqueue, enqueueCompress, floorState, isActive, onSummaryChange, pendingCount, restoreVersion, sideFloor, skipFloor, unsideFloor, unskipFloor, unsummarizedIndices,
 } from '../summarize.js';
-import { closedDateOf, guestStays, noteDates, storyToday } from '../notedates.js';
+import { closedDateOf, floorDate, guestStays, noteDates, storyToday } from '../notedates.js';
 import { fillTitles, onTitleProgress, TITLE_BATCH, titleProgress } from '../titles.js';
 import { buildBackup, downloadBackup, importBackup, parseBackup, wipeChat } from '../backup.js';
 import { backupAlarm, backupNow, backupStatus, dismissAlarm, listBackups, markIntentional, onBackupChange, restoreBackup } from '../autobackup.js';
@@ -56,7 +56,7 @@ import { actionsFor, byLine, eventLabel, hintFor, revealFloor, runAction, sceneH
 import {
     addCarriedEvents, addManualEvent, buildCalendar, ACTIVE_CAL_TYPES, calendarOn, carryAsked, markCarryAsked, calTracked, dayInfo, daysBetween, monthGrid, monthTitle, onCalendarChange,
     periodStatus, removeEvent, restoreRemoved, shiftMonth, upcoming, weekdayName,
-    annivText, calendarHasWeeks, cellText, dateInput, dayLabel, monthKey, nextAnniversary, oldCalendarFloors, plainDay, shortDay, tinyDay,
+    annivText, calendarHasWeeks, cellText, dateInput, dayLabel, monthKey, nextAnniversary, normMonthDay, oldCalendarFloors, plainDay, shortDay, tinyDay,
 } from '../calendar.js';
 import { calStyle, maxDayOf, monthOptions, setCalStyle, STYLES as CAL_STYLES } from '../calendars.js';
 import {
@@ -69,7 +69,7 @@ import {
     removeGuestField, setGuestBook, updateGuestField,
 } from '../guests.js';
 import {
-    CHAR_SCOPE_VALUES, CHAT_SCOPE_VALUES, characterKey, characterName, currentChatId, getCharacterScope, getChatScope, isSystemCard, SCOPE_KINDS, setChatRenames,
+    CHAR_SCOPE_VALUES, CHAT_SCOPE_VALUES, characterKey, characterName, currentChatId, getCharacterScope, getChatScope, isSystemCard, leadAvatar, SCOPE_KINDS, setChatRenames,
     setSystemCard,
 } from '../scope.js';
 
@@ -328,6 +328,8 @@ function createShell() {
         if (e.target === overlay) closePanel();
     });
     panel.addEventListener('click', onClick);
+    // 酒館頭像載不到（沒有這個檔、TT 沒有縮圖）：拿掉圖，露出名字的首字。error 不會冒泡，要用捕獲。
+    panel.addEventListener('error', (e) => { if (e.target?.matches?.('.lp-char-av img')) e.target.remove(); }, true);
     panel.addEventListener('change', onChange);
     panel.addEventListener('input', onInput);
     panel.addEventListener('toggle', onToggle, true);
@@ -2464,6 +2466,52 @@ function charTone(name) {
     return AVATAR_TONES[h % AVATAR_TONES.length];
 }
 
+/** 人物卡上的小工具（v0.13.73，使用者要求）：設定裡可以各自關掉。 */
+function charCardOn(key) {
+    return getSettings().ui?.charCard?.[key] !== false;
+}
+
+/** 🎂 生日還有幾天：照故事的今天和這張卡的曆法算。算不出來（沒有故事日期、生日看不懂）就是空字串。 */
+function birthdayCountdown(text) {
+    const today = storyToday();
+    const md = today ? normMonthDay(text) : '';
+    if (!md) return '';
+    const next = nextAnniversary(md, today);
+    const n = next ? daysBetween(today, next) : NaN;
+    if (!Number.isFinite(n) || n < 0) return '';
+    return n === 0 ? t('char.bday.today') : t('char.bday.in', { n });
+}
+
+/** 🤝 第一次出場：哪一層、故事日期、地點、認識第幾天。{{user}} 本人不顯示。 */
+function metLine(note, role) {
+    const floor = note.createdFloor;
+    if (role === 'user' || floor === null || floor === undefined) return '';
+    const date = floorDate(floor);
+    const place = String(getEntry(floor)?.location ?? '').trim();
+    const today = storyToday();
+    const days = date && today ? daysBetween(date, today) : NaN;
+    const parts = [
+        date ? tinyDay(date) : `#${floor}`,
+        place ? t('char.met.at', { place }) : '',
+    ].filter(Boolean).join(' ');
+    const since = Number.isFinite(days) && days >= 0 ? t('char.met.days', { n: days + 1 }) : '';
+    return `<div class="lp-char-met">🤝 ${esc(t('char.met', { when: parts }))}${since ? `<span class="lp-char-met-days">${esc(since)}</span>` : ''}</div>`;
+}
+
+/** 💌 和他有關的：物件（持有人）、約定／待辦（和誰）、回憶裡提到名字的。點了跳到那一頁、用名字篩選。 */
+function relatedLine(note) {
+    const name = String(note.data?.name ?? '').trim();
+    if ([...name].length < 2) return '';
+    const notesHit = (types) => types.reduce((k, type) => k + notesOfType(type).filter((n) => matches(noteText(n), name)).length, 0);
+    const counts = [
+        ['notes', notesHit(['promise', 'todo'])],
+        ['items', notesHit(['item'])],
+        ['memories', memoriesOn() ? listMemories().filter((m) => matches(`${m.title} ${m.content}`, name)).length : 0],
+    ].filter(([, n]) => n > 0);
+    if (!counts.length) return '';
+    return `<div class="lp-char-related"><span class="lp-label">💌 ${esc(t('char.related'))}</span>${counts.map(([tab, n]) => `<button type="button" class="lp-char-rel-link" data-action="char-related" data-tab="${tab}" data-q="${esc(name)}">${esc(t(`char.related.${tab}`, { n }))}</button>`).join('')}</div>`;
+}
+
 /** 「A、B，C」拆成一個一個（喜歡、不喜歡、經歷用）。 */
 function splitList(text, arrows = false) {
     const re = arrows ? /\s*(?:→|->|；|;|\n)\s*/ : /\s*(?:、|，|,|；|;|\n)\s*/;
@@ -2471,7 +2519,7 @@ function splitList(text, arrows = false) {
 }
 
 /** 人物卡點開後的內容（取代一行一行的欄位）。 */
-function characterBody(note, query) {
+function characterBody(note, query, role = null) {
     const d = note.data ?? {};
     const shown = new Set(fieldsOf(note).filter((f) => d[f] !== undefined && d[f] !== ''));
     const has = (f) => shown.has(f);
@@ -2480,13 +2528,17 @@ function characterBody(note, query) {
     const row = (f) => `<div class="lp-note-line lp-char-row"><span class="lp-label">${label(f)}</span>${tag(f)} <span class="lp-char-val">${hl(d[f], query)}</span></div>`;
     const sec = (key, inner) => (inner ? `<div class="lp-char-sec"><div class="lp-char-sec-title">${esc(t(key))}</div>${inner}</div>` : '');
 
-    const stamps = CHAR_STAMPS.filter(has).map((f, i) => `<span class="lp-char-stamp lp-char-stamp-${i % 2 ? 'b' : 'a'}" title="${label(f)}">${f === 'birthday' ? '🎂 ' : ''}${hl(d[f], query)}${f === 'age' && /^\d+$/.test(String(d[f]).trim()) ? esc(t('char.ageUnit')) : ''}${tag(f)}</span>`).join('');
+    const bday = has('birthday') && charCardOn('birthday') ? birthdayCountdown(d.birthday) : '';
+    const stamps = CHAR_STAMPS.filter(has).map((f, i) => `<span class="lp-char-stamp lp-char-stamp-${i % 2 ? 'b' : 'a'}" title="${label(f)}">${f === 'birthday' ? '🎂 ' : ''}${hl(d[f], query)}${f === 'age' && /^\d+$/.test(String(d[f]).trim()) ? esc(t('char.ageUnit')) : ''}${f === 'birthday' && bday ? `<span class="lp-char-bday">・${esc(bday)}</span>` : ''}${tag(f)}</span>`).join('');
+    const pic = role && charCardOn('avatar') ? leadAvatar(role) : '';
+    const met = charCardOn('met') ? metLine(note, role) : '';
     const top = `
         <div class="lp-char-top">
-          <span class="lp-char-av" data-tone="${charTone(d.name)}" aria-hidden="true">${esc(charInitial(d.name))}</span>
+          <span class="lp-char-av" data-tone="${charTone(d.name)}" aria-hidden="true">${esc(charInitial(d.name))}${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async">` : ''}</span>
           <div class="lp-char-id">
             ${has('alias') ? `<div class="lp-char-alias">${hl(t('char.alias', { v: d.alias }), query)}${tag('alias')}</div>` : ''}
             ${stamps ? `<div class="lp-char-stamps">${stamps}</div>` : ''}
+            ${met}
           </div>
         </div>`;
     const rels = CHAR_RELS.filter(has).map((f) => `<span class="lp-char-rel${f === 'relation' ? ' lp-char-rel-old' : ''}">${f === 'relation' ? '' : '♥ '}<span class="lp-char-rel-label">${label(f)}</span>：${hl(d[f], query)}${tag(f)}</span>`).join('');
@@ -2507,6 +2559,7 @@ function characterBody(note, query) {
         ${sec('char.sec.person', person + rest)}
         ${sec('char.sec.history', history)}
         ${has('note') ? `<div class="lp-char-memo"><span class="lp-label">${label('note')}</span>${tag('note')} ${hl(d.note, query)}</div>` : ''}
+        ${charCardOn('related') ? relatedLine(note) : ''}
       </div>`;
 }
 
@@ -2530,7 +2583,7 @@ function noteCard(note, query = '', today = null, roles = null) {
     if (!open) return `<div class="lp-note-card lp-folded${note.state === 'broken' ? ' lp-note-broken' : ''}" data-fold-key="${esc(key)}">${head}</div>`;
     // 標題已經顯示在上面：有短標題時不重複列標題，內容照樣列出來（當詳情）；沒有短標題時內容就是標題。
     const shownAsTitle = displayTitle(note) === note.data.title ? 'title' : keyField(note.type);
-    const lines = note.type === 'character' ? characterBody(note, query) : fieldsOf(note)
+    const lines = note.type === 'character' ? characterBody(note, query, role) : fieldsOf(note)
         .filter((f) => f !== shownAsTitle && f !== 'title' && !NUMBER_FIELDS.has(f) && !DATE_FIELDS.has(f) && note.data[f])
         .map((f) => `<div class="lp-note-line"><span class="lp-label">${esc(fieldLabel(note.type, f))}</span>${note.cardFields?.includes(f) ? ` <span class="lp-kind-tag lp-card-tag" title="${esc(t('notes.cardTag.hint'))}">${esc(t('notes.cardTag'))}</span>` : ''} ${hl(note.data[f], query)}</div>`)
         .join('');
@@ -3411,6 +3464,8 @@ function renderSettings() {
         ${select('ui.theme', 'lp-theme', THEMES.map((x) => [x, t(`set.theme.${x}`)]), true)}
       </div>
       ${s.ui?.theme && s.ui.theme !== 'tavern' ? checkbox('ui.themeBlocks', t('set.theme.blocks'), true) : ''}
+      <div class="lp-label">${esc(t('set.charCard'))}</div>
+      <div class="lp-track-group" data-role="char-card-opts">${['birthday', 'met', 'related', 'avatar'].map((k) => checkbox(`ui.charCard.${k}`, t(`set.charCard.${k}`))).join('')}</div>
       <div class="lp-note" data-role="version">${esc(t('set.version', { version: getLoadedVersion() ?? '?' }))}</div>
       <details class="lp-changelog" data-role="changelog"><summary>${esc(t('whatsnew.history'))}</summary><div class="lp-whatsnew">${allChanges().map((c) => changeHtml(c)).join('')}</div></details>`;
 
@@ -4551,6 +4606,14 @@ function onClick(e) {
                 .finally(() => { if (isPanelOpen()) render(); });
             return;
         }
+        case 'char-related':
+            // 💌 跳到那一頁，用他的名字篩選
+            view.tab = btn.dataset.tab;
+            view.query[view.tab] = btn.dataset.q ?? '';
+            if (view.tab === 'notes') view.notes.filter = 'all';
+            view.notes.editing = null;
+            render();
+            return;
         case 'note-system':
             setSystemCard(!isSystemCard());
             render();

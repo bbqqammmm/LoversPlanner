@@ -20,7 +20,7 @@ for (let i = 0; i < 6; i++) {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.location()?.url?.includes('/thumbnail?')) errors.push('console: ' + m.text()); });
 await page.addInitScript((chat) => {
   window.__chat = chat;
   window.__presetSettings = { lovers_planner: { settingsVersion: 5, summary: { mode: 'manual' }, recall: { notes: false, memory: false }, compress: { auto: false } } };

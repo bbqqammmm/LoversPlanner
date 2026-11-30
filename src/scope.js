@@ -46,6 +46,28 @@ export function setChatRenames(map, avatar = characterKey()) {
     saveSettings();
 }
 
+/**
+ * 主角在酒館裡的頭像網址（v0.13.73，人物卡用）：char＝角色卡的頭像，user＝這個聊天用的 persona 頭像。
+ * 找不到就是空字串（畫面上退回名字的首字）。
+ */
+export function leadAvatar(role) {
+    const c = ctx();
+    if (role === 'char') {
+        const a = c?.characters?.[c?.characterId]?.avatar;
+        return a && a !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : '';
+    }
+    if (role !== 'user') return '';
+    const pu = c?.powerUserSettings ?? c?.power_user;
+    // 鎖在這個聊天的 persona → 名字對得上的 persona（同名的優先用預設那個）
+    let a = c?.chatMetadata?.persona || c?.user_avatar || '';
+    if (!a) {
+        const names = pu?.personas ?? {};
+        const hits = Object.keys(names).filter((k) => names[k] === c?.name1);
+        a = hits.includes(pu?.default_persona) ? pu.default_persona : (hits[0] ?? '');
+    }
+    return a ? `/thumbnail?type=persona&file=${encodeURIComponent(a)}` : '';
+}
+
 export function characterName() {
     const c = ctx();
     return c?.characters?.[c.characterId]?.name ?? c?.name2 ?? '';

@@ -11,9 +11,9 @@ export const CHANGES = [
     {
         v: '0.13.73',
         new: {
-            'zh-TW': ['👤 人物卡換了新排版：上面是頭像和身份、年齡、生日的小印章，關係做成一顆一顆的；「現在」的狀態和衣著放在最上面的框裡；喜歡、不喜歡變成小標籤；經歷有好幾段的畫成時間線；備註是一張小便條。跟著手帳主題和酒館主題換顏色。'],
-            'zh-CN': ['👤 人物卡换了新排版：上面是头像和身份、年龄、生日的小印章，关系做成一颗一颗的；「现在」的状态和衣着放在最上面的框里；喜欢、不喜欢变成小标签；经历有好几段的画成时间线；备注是一张小便条。跟着手帐主题和酒馆主题换颜色。'],
-            en: ['👤 New character card layout: an avatar with little stamps for identity, age and birthday; relationships as pills; current status and outfit in a box at the top; likes and dislikes as tags; multi-step history drawn as a timeline; notes as a sticky note. Colours follow both the planner themes and your tavern theme.'],
+            'zh-TW': ['👤 人物卡換了新排版：上面是頭像和身份、年齡、生日的小印章，關係做成一顆一顆的；「現在」的狀態和衣著放在最上面的框裡；喜歡、不喜歡變成小標籤；經歷有好幾段的畫成時間線；備註是一張小便條。跟著手帳主題和酒館主題換顏色。', '🎂 生日倒數（照故事裡的日期，當天會說「今天生日！」）、🤝 哪天在哪裡第一次出場・認識第幾天、💌 和他有關的約定、物件、回憶（點了直接跳過去）、🖼️ user 和 char 用酒館裡的頭像。不想要的可以在設定裡各自關掉。'],
+            'zh-CN': ['👤 人物卡换了新排版：上面是头像和身份、年龄、生日的小印章，关系做成一颗一颗的；「现在」的状态和衣着放在最上面的框里；喜欢、不喜欢变成小标签；经历有好几段的画成时间线；备注是一张小便条。跟着手帐主题和酒馆主题换颜色。', '🎂 生日倒数（照故事里的日期，当天会说「今天生日！」）、🤝 哪天在哪里第一次出场・认识第几天、💌 和他有关的约定、物件、回忆（点了直接跳过去）、🖼️ user 和 char 用酒馆里的头像。不想要的可以在设置里各自关掉。'],
+            en: ['👤 New character card layout: an avatar with little stamps for identity, age and birthday; relationships as pills; current status and outfit in a box at the top; likes and dislikes as tags; multi-step history drawn as a timeline; notes as a sticky note. Colours follow both the planner themes and your tavern theme.', '🎂 Birthday countdown (by story date, "Birthday today!" on the day), 🤝 where and when they first appeared and how many days since, 💌 related promises, items and memories (tap to jump there), 🖼️ tavern avatars for user and char. Each can be turned off in Settings.'],
         },
         fix: {
             'zh-TW': ['🌐 大世界、系統那種沒有固定角色的卡：以前會把名字對得上卡名的人物（例如「系統」）自動標成 char。人物區塊多了「🌐 系統卡」開關，打開時不自動標 char（手動設定照樣可以），「從人設填寫」也只填你自己那份；系統本身照樣可以記成人物。卡名裡有「系統、旁白、世界…」會自動打開，猜錯了按一下關掉。'],

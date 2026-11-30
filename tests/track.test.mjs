@@ -19,7 +19,7 @@ for (let i = 0; i < 8; i++) {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.location()?.url?.includes('/thumbnail?')) errors.push('console: ' + m.text()); });
 await page.addInitScript((chat) => { window.__chat = chat; }, CHAT);
 await page.goto(URL);
 await page.waitForFunction(() => document.getElementById('lp_wand_entry'));

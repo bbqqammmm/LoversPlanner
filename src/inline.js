@@ -15,7 +15,7 @@ import { buildL1Parts } from './l1rules.js';
 import { replay } from './notes.js';
 import { errorText } from './errors.js';
 import { noteError } from './errlog.js';
-import { floorSource, getChat, getEntry, isAiMessage, saveChatSoon } from './chat.js';
+import { floorSource, getChat, getEntry, isAiMessage, sameSource, saveChatSoon } from './chat.js';
 import {
     applyL1Result, enqueue, isActive, markL1Fail, notesSection, parseL1, previousDate, previousSceneText,
 } from './summarize.js';
@@ -151,7 +151,7 @@ export function onInlineReceived(id) {
     if (!got) {
         // 「繼續寫」接長了、這次沒附紀錄：原本的摘要留著（會顯示過期），讓她決定要不要重摘。
         if (prev?.status === 'ok') {
-            if (prev.hash !== hash) missingToast(index, t('inline.notWritten'));
+            if (!sameSource(index, prev.hash)) missingToast(index, t('inline.notWritten'));
             return;
         }
         markL1Fail(index, t('inline.notWritten'), hash);

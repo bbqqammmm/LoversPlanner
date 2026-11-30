@@ -104,18 +104,39 @@ function legacyHash(index) {
 const hashCache = new WeakMap();
 const legacyCache = new WeakMap();
 
-function cachedHash(cache, ai, users) {
+function cachedHash(cache, ai, users, norm = null) {
     const texts = [...users.map((u) => u.mes), ai?.mes ?? ''];
     const hit = ai ? cache.get(ai) : null;
     if (hit && hit.texts.length === texts.length && hit.texts.every((x, k) => x === texts[k])) {
         hit.texts = texts; // 內容一樣但換成新字串時，下次比對就是同一個字串，很快
         return hit.hash;
     }
-    const hash = hashText(texts.join('\u0000'));
+    const hash = hashText((norm ? texts.map(norm) : texts).join('\u0000'));
     if (ai) cache.set(ai, { texts, hash });
     return hash;
 }
 
+// ===== 生圖插件插進正文的圖（v0.13.72，使用者回報：順手寫的摘要一直顯示過期） =====
+// 智繪姬這類生圖插件畫完圖會把 <image>image###…###</image> 插回那一樓的正文，收到回覆時也會順手調整換行。
+// 這些不是劇情，但會讓原文的 hash 變掉，摘要就被當成「過期」。比對原文時把它們拿掉，空白多少也不計較。
+
+const IMAGE_BLOCKS = [/\n*<images\b[^>]*>[\s\S]*?<\/images>/gi, /\n*<image\b[^>]*>[\s\S]*?<\/image>/gi, /\n*image###[\s\S]*?###/g];
+
+/** 拿掉生圖插件插進正文的圖片區塊（連同前面插進來的空行）。 */
+export function stripImageBlocks(text) {
+    let s = String(text ?? '');
+    for (const re of IMAGE_BLOCKS) s = s.replace(re, '');
+    return s;
+}
+const looseText = (text) => stripImageBlocks(text).replace(/\s+/g, ''); // 空白全部不算（圖插在句子中間，拿掉後會多出空格）
+
+const looseCache = new WeakMap();
+const strippedCache = new WeakMap();
+
+/**
+ * 一層的原文和它的 hash。hash 不看生圖插件插的圖、不計較空白（v0.13.72 起存這個）；
+ * rawHash（之前存的）、strippedHash（之前存的、後來被插了圖）留著比對舊的摘要用。
+ */
 export function floorSource(index) {
     const chat = getChat();
     const ai = chat[index];
@@ -126,8 +147,19 @@ export function floorSource(index) {
         if (isAiMessage(m)) break;
         if (isUserMessage(m)) users.unshift(m);
     }
-    const hash = cachedHash(hashCache, ai, users);
-    return { ai, users, hash };
+    return {
+        ai, users,
+        hash: cachedHash(looseCache, ai, users, looseText),
+        get rawHash() { return cachedHash(hashCache, ai, users); },
+        get strippedHash() { return cachedHash(strippedCache, ai, users, stripImageBlocks); },
+    };
+}
+
+/** 存著的 hash 還對得上這一層現在的原文嗎（新舊幾種算法都接受）。 */
+export function sameSource(index, hash) {
+    if (!hash) return false;
+    const src = floorSource(index);
+    return hash === src.hash || hash === src.rawHash || hash === src.strippedHash || hash === legacyHash(index);
 }
 
 export function getEntry(index) {
@@ -174,6 +206,6 @@ export function floorStatus(index) {
     if (e.status === 'skip') return 'skip';
     if (e.status === 'side') return 'side';
     if (e.status === 'fail') return 'fail';
-    if (e.status === 'ok') return e.hash === floorSource(index).hash || e.hash === legacyHash(index) ? 'ok' : 'stale';
+    if (e.status === 'ok') return sameSource(index, e.hash) ? 'ok' : 'stale';
     return 'none';
 }

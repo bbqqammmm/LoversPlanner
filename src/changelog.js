@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.72',
+        fix: {
+            'zh-TW': ['🖼️ 用智繪姬這類生圖插件的：畫完圖它會把圖插回正文，摘要就一直顯示「過期」。現在插進來的圖、多出來的空行都不算改過原文；之前因為這樣變成過期的，更新後會自己恢復正常。'],
+            'zh-CN': ['🖼️ 用智绘姬这类生图插件的：画完图它会把图插回正文，摘要就一直显示「过期」。现在插进来的图、多出来的空行都不算改过原文；之前因为这样变成过期的，更新后会自己恢复正常。'],
+            en: ['🖼️ With image plugins that insert their pictures back into the reply (such as Chatu8), summaries kept showing as outdated. Inserted pictures and extra blank lines no longer count as edits; floors marked outdated for this reason go back to normal after updating.'],
+        },
+    },
+    {
         v: '0.13.71',
         fix: {
             'zh-TW': ['📝 主模型順手寫：改成等整則回覆都寫完（正文、狀態欄、選項、小劇場這些卡或預設要的部分）才在最後附上紀錄，不會再把後面的模組擠掉；紀錄也只記正文的劇情。'],

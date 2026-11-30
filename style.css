@@ -446,6 +446,122 @@
 .lp-note-title { font-weight: 600; overflow-wrap: anywhere; }
 .lp-note-line { font-size: 0.9em; overflow-wrap: anywhere; }
 .lp-note-trace { font-size: 0.8em; color: var(--lp-muted); }
+
+/* ===== 人物卡（v0.13.73）：上面頭像＋印章，下面分「現在／這個人／經歷」。顏色只用主題變數，酒館主題和手帳主題都跟著換。 ===== */
+.lp-char { display: flex; flex-direction: column; gap: 9px; margin-top: 2px; }
+.lp-char-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed var(--lp-border);
+}
+.lp-char-av {
+    --lp-tone: var(--lp-accent);
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1.5px solid var(--lp-tone);
+    background: color-mix(in srgb, var(--lp-tone) 18%, transparent);
+    color: var(--lp-tone);
+    font-weight: 700;
+    font-size: 1.1em;
+}
+.lp-char-av[data-tone="info"] { --lp-tone: var(--lp-info); }
+.lp-char-av[data-tone="ok"] { --lp-tone: var(--lp-ok); }
+.lp-char-av[data-tone="warn"] { --lp-tone: var(--lp-warn); }
+.lp-char-id { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.lp-char-alias { font-size: 0.88em; color: var(--lp-muted); overflow-wrap: anywhere; }
+.lp-char-stamps { display: flex; flex-wrap: wrap; gap: 6px; }
+.lp-char-stamp {
+    --lp-tone: var(--lp-accent);
+    padding: 1px 8px;
+    border: 1.5px solid var(--lp-tone);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--lp-tone) 8%, transparent);
+    color: color-mix(in srgb, var(--lp-tone) 80%, var(--lp-text));
+    font-size: 0.82em;
+    font-weight: 600;
+    transform: rotate(-1.5deg);
+    overflow-wrap: anywhere;
+}
+.lp-char-stamp-b { --lp-tone: var(--lp-info); transform: rotate(1.2deg); }
+.lp-char-rels { display: flex; flex-wrap: wrap; gap: 6px; }
+.lp-char-rel {
+    padding: 2px 10px;
+    border: 1px solid color-mix(in srgb, var(--lp-accent) 35%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--lp-accent) 10%, transparent);
+    font-size: 0.88em;
+    overflow-wrap: anywhere;
+}
+.lp-char-rel-label { color: color-mix(in srgb, var(--lp-accent) 85%, var(--lp-text)); }
+.lp-char-rel-old { border-style: dashed; border-color: var(--lp-border); background: transparent; color: var(--lp-muted); }
+.lp-char-rel-old .lp-char-rel-label { color: inherit; }
+.lp-char-now {
+    padding: 6px 10px;
+    border-left: 3px solid var(--lp-accent);
+    border-radius: 0 6px 6px 0;
+    background: color-mix(in srgb, var(--lp-accent) 7%, transparent);
+}
+.lp-char-sec { display: flex; flex-direction: column; gap: 4px; }
+.lp-char-sec-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--lp-muted);
+    font-size: 0.78em;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+.lp-char-sec-title::after { content: ''; flex: 1; border-top: 1px dotted var(--lp-border); }
+.lp-char-now .lp-char-sec-title { color: color-mix(in srgb, var(--lp-accent) 85%, var(--lp-text)); }
+.lp-char-now .lp-char-sec-title::after { display: none; }
+.lp-char-row .lp-label { margin-right: 2px; }
+.lp-char-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 0.9em; }
+.lp-char-list > .lp-label { margin-right: 2px; }
+.lp-char-chip {
+    --lp-tone: var(--lp-ok);
+    padding: 1px 8px;
+    border: 1px solid color-mix(in srgb, var(--lp-tone) 32%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--lp-tone) 12%, transparent);
+    color: color-mix(in srgb, var(--lp-tone) 75%, var(--lp-text));
+    overflow-wrap: anywhere;
+}
+.lp-char-list[data-kind="dislikes"] .lp-char-chip { --lp-tone: var(--lp-error); }
+.lp-char-tl {
+    margin: 2px 0 0 6px;
+    padding: 0 0 0 14px;
+    list-style: none;
+    border-left: 2px solid color-mix(in srgb, var(--lp-accent) 35%, var(--lp-border));
+}
+.lp-char-tl li { position: relative; padding: 1px 0 5px; font-size: 0.9em; overflow-wrap: anywhere; }
+.lp-char-tl li:last-child { padding-bottom: 1px; }
+.lp-char-tl li::before {
+    content: '';
+    position: absolute;
+    left: -20px;
+    top: 0.5em;
+    width: 6px;
+    height: 6px;
+    border: 2px solid var(--lp-accent);
+    border-radius: 50%;
+    background: var(--lp-bg);
+}
+.lp-char-tl li:last-child::before { background: var(--lp-accent); }
+.lp-char-memo {
+    padding: 6px 10px;
+    border: 1px dashed color-mix(in srgb, var(--lp-warn) 50%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--lp-warn) 9%, transparent);
+    font-size: 0.88em;
+    overflow-wrap: anywhere;
+}
 .lp-link {
     padding: 0;
     border: none;

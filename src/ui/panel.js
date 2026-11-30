@@ -2432,6 +2432,76 @@ function noteSub(note) {
     return '';
 }
 
+// ===== 人物卡（v0.13.73，使用者要求：點開不要只是一行一行的欄位） =====
+// 名片＋手帳頁混搭：頭像、別稱、身份／年齡／生日蓋成小印章、關係變成標籤、「現在」用醒目的框、
+// 喜歡／不喜歡是 ♡／✕ 小標籤、重要經歷排成時間軸、備註是小便條。顏色全用主題的變數（跟隨酒館主題或手帳主題）。
+
+const CHAR_STAMPS = ['identity', 'age', 'birthday'];
+const CHAR_RELS = ['relUser', 'relChar', 'relation'];
+const CHAR_NOW = ['status', 'outfit'];
+const CHAR_PERSON = ['appearance', 'personality', 'habits'];
+const CHAR_LISTS = ['likes', 'dislikes'];
+const CHAR_DONE = new Set(['name', 'alias', 'history', 'note', ...CHAR_STAMPS, ...CHAR_RELS, ...CHAR_NOW, ...CHAR_PERSON, ...CHAR_LISTS]);
+/** 頭像的底色：照名字挑一個主題色，同一個人每次都一樣。 */
+const AVATAR_TONES = ['accent', 'info', 'ok', 'warn'];
+
+function charInitial(name) {
+    const s = String(name ?? '').trim();
+    return [...s][0] ?? '?';
+}
+
+function charTone(name) {
+    let h = 0;
+    for (const ch of String(name ?? '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return AVATAR_TONES[h % AVATAR_TONES.length];
+}
+
+/** 「A、B，C」拆成一個一個（喜歡、不喜歡、經歷用）。 */
+function splitList(text, arrows = false) {
+    const re = arrows ? /\s*(?:→|->|；|;|\n)\s*/ : /\s*(?:、|，|,|；|;|\n)\s*/;
+    return String(text ?? '').split(re).map((x) => x.trim()).filter(Boolean);
+}
+
+/** 人物卡點開後的內容（取代一行一行的欄位）。 */
+function characterBody(note, query) {
+    const d = note.data ?? {};
+    const shown = new Set(fieldsOf(note).filter((f) => d[f] !== undefined && d[f] !== ''));
+    const has = (f) => shown.has(f);
+    const tag = (f) => (note.cardFields?.includes(f) ? ` <span class="lp-kind-tag lp-card-tag" title="${esc(t('notes.cardTag.hint'))}">${esc(t('notes.cardTag'))}</span>` : '');
+    const label = (f) => esc(fieldLabel(note.type, f));
+    const row = (f) => `<div class="lp-note-line lp-char-row"><span class="lp-label">${label(f)}</span>${tag(f)} <span class="lp-char-val">${hl(d[f], query)}</span></div>`;
+    const sec = (key, inner) => (inner ? `<div class="lp-char-sec"><div class="lp-char-sec-title">${esc(t(key))}</div>${inner}</div>` : '');
+
+    const stamps = CHAR_STAMPS.filter(has).map((f, i) => `<span class="lp-char-stamp lp-char-stamp-${i % 2 ? 'b' : 'a'}" title="${label(f)}">${f === 'birthday' ? '🎂 ' : ''}${hl(d[f], query)}${f === 'age' && /^\d+$/.test(String(d[f]).trim()) ? esc(t('char.ageUnit')) : ''}${tag(f)}</span>`).join('');
+    const top = `
+        <div class="lp-char-top">
+          <span class="lp-char-av" data-tone="${charTone(d.name)}" aria-hidden="true">${esc(charInitial(d.name))}</span>
+          <div class="lp-char-id">
+            ${has('alias') ? `<div class="lp-char-alias">${hl(t('char.alias', { v: d.alias }), query)}${tag('alias')}</div>` : ''}
+            ${stamps ? `<div class="lp-char-stamps">${stamps}</div>` : ''}
+          </div>
+        </div>`;
+    const rels = CHAR_RELS.filter(has).map((f) => `<span class="lp-char-rel${f === 'relation' ? ' lp-char-rel-old' : ''}">${f === 'relation' ? '' : '♥ '}<span class="lp-char-rel-label">${label(f)}</span>：${hl(d[f], query)}${tag(f)}</span>`).join('');
+    const now = CHAR_NOW.filter(has).map(row).join('');
+    const chips = CHAR_LISTS.filter(has).map((f) => `<div class="lp-char-list" data-kind="${f}"><span class="lp-label">${label(f)}</span>${tag(f)} ${splitList(d[f]).map((x) => `<span class="lp-char-chip">${f === 'likes' ? '♡' : '✕'} ${hl(x, query)}</span>`).join('')}</div>`).join('');
+    const person = CHAR_PERSON.filter(has).map(row).join('') + chips;
+    const steps = has('history') ? splitList(d.history, true) : [];
+    const history = steps.length > 1
+        ? `<ol class="lp-char-tl" aria-label="${label('history')}">${steps.map((x) => `<li>${hl(x, query)}</li>`).join('')}</ol>${tag('history')}`
+        : (has('history') ? row('history') : '');
+    // 以後加的欄位：照舊一行一行列在最後
+    const rest = [...shown].filter((f) => !CHAR_DONE.has(f) && !NUMBER_FIELDS.has(f) && !DATE_FIELDS.has(f)).map(row).join('');
+    return `
+      <div class="lp-char">
+        ${top}
+        ${rels ? `<div class="lp-char-rels">${rels}</div>` : ''}
+        ${now ? `<div class="lp-char-now">${sec('char.sec.now', now)}</div>` : ''}
+        ${sec('char.sec.person', person + rest)}
+        ${sec('char.sec.history', history)}
+        ${has('note') ? `<div class="lp-char-memo"><span class="lp-label">${label('note')}</span>${tag('note')} ${hl(d.note, query)}</div>` : ''}
+      </div>`;
+}
+
 /** 記事卡片：平常只顯示一行，點開才有全部欄位和按鈕。搜尋時符合的自動展開。 */
 function noteCard(note, query = '', today = null, roles = null) {
     if (view.notes.editing === note.id) return noteForm(note.type, note.data, { id: note.id });
@@ -2452,7 +2522,7 @@ function noteCard(note, query = '', today = null, roles = null) {
     if (!open) return `<div class="lp-note-card lp-folded${note.state === 'broken' ? ' lp-note-broken' : ''}" data-fold-key="${esc(key)}">${head}</div>`;
     // 標題已經顯示在上面：有短標題時不重複列標題，內容照樣列出來（當詳情）；沒有短標題時內容就是標題。
     const shownAsTitle = displayTitle(note) === note.data.title ? 'title' : keyField(note.type);
-    const lines = fieldsOf(note)
+    const lines = note.type === 'character' ? characterBody(note, query) : fieldsOf(note)
         .filter((f) => f !== shownAsTitle && f !== 'title' && !NUMBER_FIELDS.has(f) && !DATE_FIELDS.has(f) && note.data[f])
         .map((f) => `<div class="lp-note-line"><span class="lp-label">${esc(fieldLabel(note.type, f))}</span>${note.cardFields?.includes(f) ? ` <span class="lp-kind-tag lp-card-tag" title="${esc(t('notes.cardTag.hint'))}">${esc(t('notes.cardTag'))}</span>` : ''} ${hl(note.data[f], query)}</div>`)
         .join('');
@@ -2465,7 +2535,7 @@ function noteCard(note, query = '', today = null, roles = null) {
           <button type="button" class="menu_button lp-btn lp-mini lp-qty-btn" data-action="note-qty" data-delta="1" data-id="${note.id}" aria-label="${esc(t('notes.qtyPlus'))}">＋</button>
         </div>` : '';
     return `
-      <div class="lp-note-card${note.state === 'broken' ? ' lp-note-broken' : ''}" data-fold-key="${esc(key)}">
+      <div class="lp-note-card${note.state === 'broken' ? ' lp-note-broken' : ''}${note.type === 'character' ? ' lp-char-card' : ''}" data-fold-key="${esc(key)}">
         ${head}
         ${qty}
         ${lines}

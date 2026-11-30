@@ -58,6 +58,41 @@ check('block removed from text', st.mes === '她笑著跟上，海風很大。' 
 check('stored as summary', st.e?.status === 'ok' && st.e.summary === '沈言和小雨傍晚到碼頭散步。' && st.e.location === '海城・碼頭' && st.status === 'ok', JSON.stringify(st.e));
 check('by main model', st.e?.by === '主模型・順手寫');
 check('no extra model call', st.calls === 0, String(st.calls));
+
+// v0.13.72：生圖插件畫完圖把 <image>image###…###</image> 插回正文、調整換行：不算改過原文，摘要不過期
+st = await page.evaluate(async () => {
+    const c = await import('/src/chat.js');
+    const m = window.__chat[3];
+    const before = m.mes;
+    m.mes = before.replace('她笑著跟上，', '她笑著跟上，\n\n<image>image###1girl, smile###</image>\n\n');
+    const withImage = c.floorStatus(3);
+    m.mes = before + '\n\n<images><image>regex:她笑著跟上\nimage###1boy###</image></images>';
+    const withImages = c.floorStatus(3);
+    m.mes = before.replace('\n', '\n\n\n');
+    const moreSpace = c.floorStatus(3);
+    m.mes = before.replace('海風很大', '海風很小');
+    const realEdit = c.floorStatus(3);
+    m.mes = before;
+    return { withImage, withImages, moreSpace, realEdit, back: c.floorStatus(3) };
+});
+check('image inserted: still ok', st.withImage === 'ok' && st.withImages === 'ok', JSON.stringify(st));
+check('whitespace only: still ok', st.moreSpace === 'ok', st.moreSpace);
+check('real edit: stale', st.realEdit === 'stale' && st.back === 'ok', JSON.stringify(st));
+// 舊版存的 hash（原文直接算的）：之後被插了圖也還是對得上
+st = await page.evaluate(async () => {
+    const c = await import('/src/chat.js');
+    const m = window.__chat[3];
+    const e = c.getEntry(3);
+    const oldHash = e.hash;
+    e.hash = c.hashText(['好冷。', m.mes].join('\u0000'));
+    const before = m.mes;
+    m.mes = before + '\n\n<image>image###1girl###</image>';
+    const r = { old: c.floorStatus(3) };
+    m.mes = before;
+    e.hash = oldHash;
+    return r;
+});
+check('old raw hash + image inserted: ok', st.old === 'ok', st.old);
 check('stored on the swipe too', await page.evaluate(() => Boolean(window.__chat[3].swipe_info[0].extra.lovers_planner?.summary)));
 
 // 3. 模型改寫成標籤、包在 ``` 裡也認得

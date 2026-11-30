@@ -14,7 +14,7 @@ import { generateText } from './llm.js';
 import { errorText } from './errors.js';
 import { parseJsonLenient } from './json.js';
 import { cleanForSummary } from './filter.js';
-import { aiIndices, floorSource, getChat, getEntry } from './chat.js';
+import { aiIndices, floorSource, getChat, getEntry, sameSource } from './chat.js';
 import { completeNoteManual, deleteNoteManual, fieldLabel, getNotes, noteTitle, typeFields, updateNoteManual } from './notes.js';
 import { compressionDue, digestLabel, structure } from './compress.js';
 import { enqueue, enqueueCompress, floorState, sideFloor, unsummarizedIndices } from './summarize.js';
@@ -199,7 +199,7 @@ const audits = new Map(); // floor → { ok, problems, hash, entryAt, at, error?
 /** 抽查結果還算數：原文和摘要都沒變過。 */
 function auditStillValid(floor) {
     const r = audits.get(floor);
-    return Boolean(r) && getChat()[floor] !== undefined && floorSource(floor).hash === r.hash && getEntry(floor)?.at === r.entryAt;
+    return Boolean(r) && getChat()[floor] !== undefined && sameSource(floor, r.hash) && getEntry(floor)?.at === r.entryAt;
 }
 
 export function auditResults() {

@@ -21,7 +21,7 @@ import { getNotes, leadRoles, noteLine } from './notes.js';
 import { isSystemCard } from './scope.js';
 import { sceneLine } from './lines.js';
 import { structure } from './compress.js';
-import { cosine } from './api/embed.js';
+import { cosine, rerankTexts } from './api/embed.js';
 import { ApiError } from './api/custom.js';
 import { getVectors } from './vectors.js';
 import { errorText } from './errors.js';
@@ -33,8 +33,24 @@ import { existingChatIds } from './oldchats.js';
 import { diaryRanges } from './diary.js';
 import { t } from './i18n.js';
 
-/** 拿來比對向量的「最近原文」最多取多少字（取最後面的）。 */
-const QUERY_CHARS = 1500;
+/**
+ * 拿來比對向量的：使用者最新的話，加上前一則 AI 回覆的最後這麼多字（當作在聊什麼的背景）。
+ * （v0.13.74 以前是「最近原文的最後 1500 字」，大部分是 AI 的長回覆，什麼都沾一點，找回來的都只是有點像。）
+ */
+const CONTEXT_CHARS = 300;
+/**
+ * 向量的相對門檻（v0.13.74）：bge-m3 這類模型，不相關的中文也常有 40～60% 相似度，只看絕對門檻幾乎每條都過。
+ * 候選夠多時，還要比所有候選的中位數高出這麼多才算「真的比較像」。
+ */
+const VEC_MARGIN = 0.08;
+const VEC_MARGIN_MIN = 6;
+/** 也要比平均高出這麼多個標準差（很多段在講別的事時，平淡的那幾段不會因此看起來比較像）。 */
+const VEC_Z = 1.25;
+/** 重排：向量分數最高的這麼多段送去重排。 */
+const RERANK_POOL = 30;
+const RERANK_TIMEOUT_MS = 15000;
+/** 重排連不上（例如服務沒有 /rerank）：這麼久之內不再試，直接用向量。 */
+const RERANK_BACKOFF_MS = 10 * 60 * 1000;
 /** 向量最多等多久，超過就改用關鍵字，不要卡住生成。 */
 const VECTOR_TIMEOUT_MS = 25000;
 /** 預覽時向量出錯後，多久之內不再重試（避免每次重畫都去連）。 */
@@ -170,6 +186,41 @@ function focusText(limit) {
     return out.join('\n').slice(-FOCUS_CHARS).toLowerCase();
 }
 
+/** 前一則 AI 回覆的最後一段（向量、重排的查詢用來補背景）。 */
+function contextTail(limit) {
+    const chat = getChat();
+    for (let i = limit - 1; i >= 0; i--) {
+        const m = chat[i];
+        if (!m || m.is_system || m.is_user || typeof m.mes !== 'string') continue;
+        return cleanForSummary(m.mes).slice(-CONTEXT_CHARS).toLowerCase();
+    }
+    return '';
+}
+
+/**
+ * 轉向量前拿掉主角的名字（v0.13.74）：每段摘要都有 {{char}}、{{user}} 的名字，會讓每段看起來都有點像。
+ * 只拿掉兩個字以上的名字（一個字的常常是普通的字）。
+ */
+export function vectorText(text, names) {
+    let out = String(text ?? '');
+    for (const n of [...names].filter((x) => [...x].length >= 2).sort((a, b) => b.length - a.length)) out = out.split(n).join('');
+    return out.replace(/\s+/g, ' ').trim();
+}
+
+function median(list) {
+    const a = [...list].sort((x, y) => x - y);
+    const m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+let lastRerankError = { at: 0, text: '' };
+
+function rerankConfig(vec) {
+    const rr = getSettings().recall?.rerank;
+    if (!vec || !rr?.enabled || !rr.model) return null;
+    return { ...rr, url: vec.url, key: vec.key };
+}
+
 /** 節日 → 月-日（農曆的節日每年不同，不放）。 */
 const HOLIDAYS = [
     [/萬聖|万圣|halloween/i, '10-31'],
@@ -248,9 +299,9 @@ function rareWords(terms, lines) {
 }
 
 /** 一段的分數加上關鍵字、少見詞、同一天；說明它為什麼被挑上。 */
-function explain(c, sims, threshold) {
+function explain(c, sims) {
     const bonus = c.shared * KEYWORD_BONUS + c.words.length * WORD_BONUS + (c.sameDay ? DATE_BONUS : 0);
-    const vector = Boolean(sims && c.sim >= threshold);
+    const vector = Boolean(sims && c.vecOk);
     const reason = c.words.length ? 'word' : c.sameDay ? 'date' : vector ? 'vector' : 'keyword';
     const term = reason === 'word' ? c.words.slice(0, 2).join('、') : reason === 'date' ? tinyDay(c.date) : '';
     // rank（不叫 total：日記的段落本身就有 total＝那天有幾段）。
@@ -429,16 +480,20 @@ export async function selectRelevant({ keepFrom, limit = getChat().length, previ
     // ===== 向量 =====
     const cfg = vectorConfig();
     let sims = null;
-    if (cfg && text.trim() && (rest.length || candidates.length || diaryCands.length)) {
+    out.rerank = 'off';
+    // 向量（和重排）用的查詢：使用者最新的話；前一則 AI 回覆的結尾當背景（v0.13.74）。
+    const tail = contextTail(limit);
+    if (cfg && (focus.trim() || tail) && (rest.length || candidates.length || diaryCands.length)) {
         if (preview && Date.now() - lastVectorError.at < PREVIEW_BACKOFF_MS) {
             out.vector = 'error';
             out.error = lastVectorError.text;
         } else {
             try {
-                const query = text.slice(-QUERY_CHARS);
-                // 使用者最新的話另外比一次，取高的（v0.13.51）。
-                const queries = focus.trim() && focus.trim() !== query.trim() ? [query, focus] : [query];
-                const inputs = [...queries, ...rest.map(noteLine), ...candidates.map((c) => c.line), ...diaryCands.map((c) => c.line)];
+                const names = leadNames();
+                const vt = (x) => vectorText(x, names);
+                const queries = [...new Set([focus.trim(), `${tail}\n${focus}`.trim()].filter(Boolean).map(vt))].filter(Boolean);
+                const docs = [...rest.map(noteLine), ...candidates.map((c) => c.line), ...diaryCands.map((c) => c.line)];
+                const inputs = [...queries, ...docs.map(vt)];
                 const { vectors, fetched } = await withTimeout(getVectors(cfg, inputs), VECTOR_TIMEOUT_MS);
                 sims = vectors.slice(queries.length).map((v) => Math.max(...queries.map((_, q) => cosine(vectors[q], v))));
                 out.fetched = fetched;
@@ -452,10 +507,47 @@ export async function selectRelevant({ keepFrom, limit = getChat().length, previ
         }
     }
     const threshold = (Number(r.threshold) || 0) / 100;
+    // 每段的向量算不算「相關」：過絕對門檻，而且（候選夠多時）明顯比大部分的像。
+    let vecOk = null;
+    if (sims) {
+        const enough = sims.length >= VEC_MARGIN_MIN;
+        const med = enough ? median(sims) : -Infinity;
+        const mean = sims.reduce((a, b) => a + b, 0) / sims.length;
+        const sd = Math.sqrt(sims.reduce((a, b) => a + (b - mean) ** 2, 0) / sims.length);
+        vecOk = sims.map((x) => x >= threshold && x - med >= VEC_MARGIN && (!enough || !sd || (x - mean) / sd >= VEC_Z));
+    }
+
+    // ===== 重排（v0.13.74）：向量最像的幾段再請重排模型認真打分，分數夠高才算相關；沒有就一段都不送 =====
+    const rcfg = sims ? rerankConfig(cfg) : null;
+    if (rcfg) {
+        if (Date.now() - lastRerankError.at < RERANK_BACKOFF_MS) {
+            out.rerank = 'error';
+            out.rerankError = lastRerankError.text;
+        } else {
+            try {
+                const docs = [...rest.map(noteLine), ...candidates.map((c) => c.line), ...diaryCands.map((c) => c.line)];
+                const top = sims.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).slice(0, RERANK_POOL).map(([, k]) => k);
+                const query = `${tail ? `${tail}\n` : ''}${focus}`.trim().slice(-(CONTEXT_CHARS + FOCUS_CHARS));
+                const scores = await withTimeout(rerankTexts(rcfg, rcfg.model, query, top.map((k) => docs[k])), RERANK_TIMEOUT_MS);
+                const cut = (Number(rcfg.threshold) || 0) / 100;
+                // 重排過的換成重排的分數；沒送去重排的（向量就不像）當成 0。
+                const next = sims.map(() => 0);
+                top.forEach((k, n) => { next[k] = scores[n]; });
+                sims = next;
+                vecOk = sims.map((x) => x > 0 && x >= cut);
+                out.rerank = 'ok';
+            } catch (e) {
+                console.warn(LOG_PREFIX, '重排失敗，這次只用向量', e);
+                out.rerank = 'error';
+                out.rerankError = errorText(e);
+                lastRerankError = { at: Date.now(), text: out.rerankError };
+            }
+        }
+    }
 
     if (sims && out.filtered) {
-        rest.map((n, k) => ({ n, score: sims[k] }))
-            .filter((x) => x.score >= threshold && !out.notes.has(x.n.id))
+        rest.map((n, k) => ({ n, score: sims[k], ok: vecOk[k] }))
+            .filter((x) => x.ok && !out.notes.has(x.n.id))
             .sort((a, b) => b.score - a.score)
             .slice(0, Math.max(0, Number(r.noteTopK) || 0))
             .forEach((x) => out.notes.set(x.n.id, { reason: 'vector', score: x.score }));
@@ -468,11 +560,11 @@ export async function selectRelevant({ keepFrom, limit = getChat().length, previ
     const pool = [
         ...candidates.map((c, k) => {
             const sim = sims ? sims[rest.length + k] : 0;
-            return { kind: 'memory', ...c, sim, ...explain({ ...c, sim }, sims, threshold) };
+            return { kind: 'memory', ...c, sim, ...explain({ ...c, sim, vecOk: vecOk?.[rest.length + k] }, sims) };
         }),
         ...diaryCands.map((c, k) => {
             const sim = sims ? sims[rest.length + candidates.length + k] : 0;
-            return { kind: 'diary', ...c, sim, ...explain({ ...c, sim }, sims, threshold) };
+            return { kind: 'diary', ...c, sim, ...explain({ ...c, sim, vecOk: vecOk?.[rest.length + candidates.length + k] }, sims) };
         }),
     ].filter((c) => c.hit);
     pool.push(...rawHits);
@@ -521,6 +613,7 @@ export async function warmVectors() {
         if (e?.status === 'ok' && e.summary) texts.push(sceneLine(e));
     }
     if (Number(getSettings().diary?.recallTopK) > 0) texts.push(...diaryPlan().older.map((u) => u.line));
-    const { fetched } = await getVectors(cfg, texts);
+    const names = leadNames();
+    const { fetched } = await getVectors(cfg, texts.map((x) => vectorText(x, names)));
     return { total: texts.length, fetched };
 }

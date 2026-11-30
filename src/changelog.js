@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.74',
+        new: {
+            'zh-TW': ['🎯 向量找回更準：加了「重排」（硅基流動的 bge-reranker-v2-m3，免費，用向量的同一把 Key），向量最像的幾段再逐條認真打分，真的相關才送；這回沒有相關的舊事（例如第一次做的事），就一段都不送，不再硬湊幾條只是有點像的。比對時只看你剛說的話和上一則回覆的結尾，也不再被到處都是的主角名字干擾。設定 › 只送相關的＋回憶召回 可以關掉或調門檻。'],
+            'zh-CN': ['🎯 向量找回更准：加了「重排」（硅基流动的 bge-reranker-v2-m3，免费，用向量的同一把 Key），向量最像的几段再逐条认真打分，真的相关才发送；这回没有相关的旧事（例如第一次做的事），就一段都不发，不再硬凑几条只是有点像的。比对时只看你刚说的话和上一则回复的结尾，也不再被到处都是的主角名字干扰。设置 › 只发送相关的＋回忆召回 可以关掉或调门槛。'],
+            en: ['🎯 More accurate vector recall: a rerank step (bge-reranker-v2-m3 on SiliconFlow, free, same key as vectors) scores the closest candidates one by one and only sends what is really related; when nothing old is related (say, something happening for the first time), nothing is sent instead of a few vaguely similar ones. Matching now looks at what you just said plus the end of the last reply, and is no longer thrown off by the leads\' names appearing everywhere. Turn it off or adjust the threshold in Settings › Send only what\'s related.'],
+        },
+    },
+    {
         v: '0.13.73',
         new: {
             'zh-TW': ['👤 人物卡換了新排版：上面是頭像和身份、年齡、生日的小印章，關係做成一顆一顆的；「現在」的狀態和衣著放在最上面的框裡；喜歡、不喜歡變成小標籤；經歷有好幾段的畫成時間線；備註是一張小便條。跟著手帳主題和酒館主題換顏色。', '🎂 生日倒數（照故事裡的日期，當天會說「今天生日！」）、🤝 哪天在哪裡第一次出場・認識第幾天、💌 和他有關的約定、物件、回憶（點了直接跳過去）、🖼️ user 和 char 用酒館裡的頭像。不想要的可以在設定裡各自關掉。'],

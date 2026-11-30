@@ -251,6 +251,8 @@
     font-size: 0.9em;
     cursor: pointer;
 }
+/* 人物區塊標題列的 🌐 系統卡開關：和旁邊的小按鈕一樣高 */
+.lp-sec-head .lp-chip { min-height: 30px; padding: 0 10px; font-size: 0.85em; }
 .lp-chip.lp-on {
     border-color: var(--lp-accent);
     color: var(--lp-text);

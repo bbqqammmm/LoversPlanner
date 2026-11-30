@@ -59,6 +59,31 @@ function characterRecord(create) {
     return all[key] ?? null;
 }
 
+/**
+ * 系統卡（v0.13.73，使用者回報）：大世界／系統那種沒有固定 {{char}} 的卡。卡名不是一個人，
+ * 所以不自動把名字對得上的人物標成 char（手動指定照樣可以）；「從人設填寫」只填 {{user}}。
+ * 沒設過就照卡名猜（有「系統、旁白、世界…」這類字）；設過就照設定。
+ */
+const SYSTEM_GUESS = /系統|系统|旁白|世界|模擬器|模拟器|主持人|說書|说书|narrator|system|simulator|game ?master|\bGM\b|\bRPG\b/i;
+
+export function guessSystemCard(name = characterName()) {
+    return SYSTEM_GUESS.test(String(name ?? ''));
+}
+
+export function isSystemCard() {
+    const rec = characterRecord(false);
+    if (typeof rec?.system === 'boolean') return rec.system;
+    if (!characterKey()) return false;
+    return guessSystemCard();
+}
+
+export function setSystemCard(on) {
+    const rec = characterRecord(true);
+    if (!rec) return;
+    rec.system = Boolean(on);
+    saveSettings();
+}
+
 export function getCharacterScope() {
     const rec = characterRecord(false);
     return { ...DEFAULTS.scope, ...(rec?.scope ?? {}) };

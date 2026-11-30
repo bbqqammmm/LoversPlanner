@@ -9,6 +9,19 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.73',
+        new: {
+            'zh-TW': ['👤 人物卡換了新排版：上面是頭像和身份、年齡、生日的小印章，關係做成一顆一顆的；「現在」的狀態和衣著放在最上面的框裡；喜歡、不喜歡變成小標籤；經歷有好幾段的畫成時間線；備註是一張小便條。跟著手帳主題和酒館主題換顏色。'],
+            'zh-CN': ['👤 人物卡换了新排版：上面是头像和身份、年龄、生日的小印章，关系做成一颗一颗的；「现在」的状态和衣着放在最上面的框里；喜欢、不喜欢变成小标签；经历有好几段的画成时间线；备注是一张小便条。跟着手帐主题和酒馆主题换颜色。'],
+            en: ['👤 New character card layout: an avatar with little stamps for identity, age and birthday; relationships as pills; current status and outfit in a box at the top; likes and dislikes as tags; multi-step history drawn as a timeline; notes as a sticky note. Colours follow both the planner themes and your tavern theme.'],
+        },
+        fix: {
+            'zh-TW': ['🌐 大世界、系統那種沒有固定角色的卡：以前會把名字對得上卡名的人物（例如「系統」）自動標成 char。人物區塊多了「🌐 系統卡」開關，打開時不自動標 char（手動設定照樣可以），「從人設填寫」也只填你自己那份；系統本身照樣可以記成人物。卡名裡有「系統、旁白、世界…」會自動打開，猜錯了按一下關掉。'],
+            'zh-CN': ['🌐 大世界、系统那种没有固定角色的卡：以前会把名字对得上卡名的人物（例如「系统」）自动标成 char。人物区块多了「🌐 系统卡」开关，打开时不自动标 char（手动设定照样可以），「从人设填写」也只填你自己那份；系统本身照样可以记成人物。卡名里有「系统、旁白、世界…」会自动打开，猜错了点一下关掉。'],
+            en: ['🌐 Open-world / system cards with no fixed character: characters whose name matched the card name (such as "System") used to be marked as char automatically. The characters section now has a "🌐 System card" switch; when on, nothing is marked as char automatically (you can still set it by hand) and "Fill from card" only fills your own persona. The system itself can still be recorded as a character. It turns on by itself when the card name contains words like "system", "narrator" or "world"; press it to turn it off if the guess is wrong.'],
+        },
+    },
+    {
         v: '0.13.72',
         fix: {
             'zh-TW': ['🖼️ 用智繪姬這類生圖插件的：畫完圖它會把圖插回正文，摘要就一直顯示「過期」。現在插進來的圖、多出來的空行都不算改過原文；之前因為這樣變成過期的，更新後會自己恢復正常。'],

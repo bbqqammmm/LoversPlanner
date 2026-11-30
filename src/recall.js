@@ -18,6 +18,7 @@ import { ctx, LOG_PREFIX } from './util.js';
 import { getSettings, isTracked } from './settings.js';
 import { chatKey, getChat, getEntry, isAiMessage } from './chat.js';
 import { getNotes, leadRoles, noteLine } from './notes.js';
+import { isSystemCard } from './scope.js';
 import { sceneLine } from './lines.js';
 import { structure } from './compress.js';
 import { cosine } from './api/embed.js';
@@ -71,7 +72,8 @@ function sameName(a, b) {
 
 function leadAliases() {
     const c = ctx();
-    return [c?.name1, c?.name2].map(aliasesOf).filter((x) => x.length);
+    // 系統卡：卡名不是主角（v0.13.73）。
+    return [c?.name1, isSystemCard() ? '' : c?.name2].map(aliasesOf).filter((x) => x.length);
 }
 
 export function isLead(note, leads = leadAliases(), roles = null) {

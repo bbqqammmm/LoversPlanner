@@ -11,6 +11,7 @@ import { ApiError } from './api/custom.js';
 import { charFieldRules } from './l1rules.js';
 import { fillFromCardManual } from './notes.js';
 import { noteError } from './errlog.js';
+import { isSystemCard } from './scope.js';
 
 /** 每份人設最多送多少字（太長的角色卡截斷，免得一次花太多）。 */
 const MAX_CARD = 8000;
@@ -77,6 +78,8 @@ export function cardFillBusy() {
 export async function fillFromCard() {
     if (busy) return null;
     const texts = cardTexts();
+    // 系統卡：角色卡寫的是世界和規則，不是一個人，只填 {{user}}。
+    if (isSystemCard()) texts.char = '';
     if (!texts.char && !texts.user) throw new ApiError('nocard');
     busy = true;
     try {

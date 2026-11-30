@@ -69,7 +69,8 @@ import {
     removeGuestField, setGuestBook, updateGuestField,
 } from '../guests.js';
 import {
-    CHAR_SCOPE_VALUES, CHAT_SCOPE_VALUES, characterKey, characterName, currentChatId, getCharacterScope, getChatScope, SCOPE_KINDS, setChatRenames,
+    CHAR_SCOPE_VALUES, CHAT_SCOPE_VALUES, characterKey, characterName, currentChatId, getCharacterScope, getChatScope, isSystemCard, SCOPE_KINDS, setChatRenames,
+    setSystemCard,
 } from '../scope.js';
 
 // 「行事曆／約定」：行事曆和約定、待辦合成一個分頁（v0.12.9，使用者要求），分頁的 key 沿用 notes。
@@ -2352,6 +2353,13 @@ function noteForm(type, data, { id = null } = {}) {
 }
 
 /** 「{{user}}：小雨」這樣的主角標籤。 */
+/** 🌐 系統卡開關（沒有固定 {{char}} 的卡）。 */
+function systemToggle() {
+    const on = isSystemCard();
+    const c = ctx();
+    return `<button type="button" class="lp-chip${on ? ' lp-on' : ''}" data-action="note-system" aria-pressed="${on}" title="${esc(t('notes.system.hint', { char: c?.name2 || '{{char}}', user: c?.name1 || '{{user}}' }))}">${esc(t('notes.system'))}</button>`;
+}
+
 function roleLabel(role) {
     const c = ctx();
     return t(`notes.role.${role}`, { name: (role === 'user' ? c?.name1 : c?.name2) || '' });
@@ -2611,6 +2619,7 @@ function renderNotesTab(types = NOTE_TYPES) {
               </button>
               ${open && hint ? hint.replace('class="lp-note"', 'class="lp-note lp-sec-hint-text"') : ''}
               <span class="lp-spacer"></span>
+              ${type === 'character' && hasCharacterChat() && !isGroupChat() ? systemToggle() : ''}
               ${type === 'character' ? `<button type="button" class="menu_button lp-btn lp-mini" data-action="note-card-fill"${cardFillBusy() ? ' disabled' : ''} title="${esc(t('notes.cardFill.hint', { char: ctx()?.name2 || '{{char}}', user: ctx()?.name1 || '{{user}}' }))}">${esc(t(cardFillBusy() ? 'notes.cardFill.busy' : 'notes.cardFill'))}</button>` : ''}
               ${type === 'character' ? `<button type="button" class="menu_button lp-btn lp-mini" data-action="note-world-open" aria-pressed="${view.notes.world.open}">${esc(t('world.open'))}</button>` : ''}
               <button type="button" class="menu_button lp-btn lp-mini" data-action="note-add" data-type="${type}">${esc(t('notes.add'))}</button>
@@ -4542,6 +4551,10 @@ function onClick(e) {
                 .finally(() => { if (isPanelOpen()) render(); });
             return;
         }
+        case 'note-system':
+            setSystemCard(!isSystemCard());
+            render();
+            return;
         case 'note-role':
             setRoleManual(btn.dataset.id, btn.dataset.roleSet || null);
             render();

@@ -20,7 +20,7 @@ for (let i = 0; i < 12; i++) {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.location()?.url?.includes('/thumbnail?')) errors.push('console: ' + m.text()); });
 await page.addInitScript((chat) => {
   window.__chat = chat;
   window.__characters = [{ name: '沈言', avatar: 'shenyan.png', description: '沈言，28 歲，外科醫生。黑髮、戴眼鏡。性格冷靜，喜歡咖啡。', personality: '外冷內熱' }];

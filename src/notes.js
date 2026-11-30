@@ -12,6 +12,7 @@ import { getChat, getEntry, isAiMessage, saveChatSoon } from './chat.js';
 import { normDate, readDate } from './calendar.js';
 import { noteDates, storyToday } from './notedates.js';
 import { GUEST_TITLE, guestData, guestFieldKeys, guestLabel } from './guests.js';
+import { isSystemCard } from './scope.js';
 
 // guest：🏨 客人簿（v0.13.63），每個聊天自己開、欄位自己定（guests.js）。
 export const NOTE_TYPES = ['character', 'item', 'promise', 'todo', 'guest'];
@@ -698,7 +699,8 @@ export function leadRoles(notes = getNotes().notes) {
         }
     }
     const c = ctx();
-    const names = { user: c?.name1, char: c?.name2 };
+    // 系統卡：卡名不是一個人，不自動認 char（手動指定的上面已經算了）。
+    const names = { user: c?.name1, char: isSystemCard() ? '' : c?.name2 };
     const norm = (x) => String(x ?? '').trim().toLowerCase();
     for (const role of ['user', 'char']) {
         const want = norm(names[role]);

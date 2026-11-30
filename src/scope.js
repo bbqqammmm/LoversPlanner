@@ -46,6 +46,28 @@ export function setChatRenames(map, avatar = characterKey()) {
     saveSettings();
 }
 
+/**
+ * 主角在酒館裡的頭像網址（v0.13.73，人物卡用）：char＝角色卡的頭像，user＝這個聊天用的 persona 頭像。
+ * 找不到就是空字串（畫面上退回名字的首字）。
+ */
+export function leadAvatar(role) {
+    const c = ctx();
+    if (role === 'char') {
+        const a = c?.characters?.[c?.characterId]?.avatar;
+        return a && a !== 'none' ? `/thumbnail?type=avatar&file=${encodeURIComponent(a)}` : '';
+    }
+    if (role !== 'user') return '';
+    const pu = c?.powerUserSettings ?? c?.power_user;
+    // 鎖在這個聊天的 persona → 名字對得上的 persona（同名的優先用預設那個）
+    let a = c?.chatMetadata?.persona || c?.user_avatar || '';
+    if (!a) {
+        const names = pu?.personas ?? {};
+        const hits = Object.keys(names).filter((k) => names[k] === c?.name1);
+        a = hits.includes(pu?.default_persona) ? pu.default_persona : (hits[0] ?? '');
+    }
+    return a ? `/thumbnail?type=persona&file=${encodeURIComponent(a)}` : '';
+}
+
 export function characterName() {
     const c = ctx();
     return c?.characters?.[c.characterId]?.name ?? c?.name2 ?? '';
@@ -57,6 +79,31 @@ function characterRecord(create) {
     const all = getSettings().characters;
     if (!all[key] && create) all[key] = {};
     return all[key] ?? null;
+}
+
+/**
+ * 系統卡（v0.13.73，使用者回報）：大世界／系統那種沒有固定 {{char}} 的卡。卡名不是一個人，
+ * 所以不自動把名字對得上的人物標成 char（手動指定照樣可以）；「從人設填寫」只填 {{user}}。
+ * 沒設過就照卡名猜（有「系統、旁白、世界…」這類字）；設過就照設定。
+ */
+const SYSTEM_GUESS = /系統|系统|旁白|世界|模擬器|模拟器|主持人|說書|说书|narrator|system|simulator|game ?master|\bGM\b|\bRPG\b/i;
+
+export function guessSystemCard(name = characterName()) {
+    return SYSTEM_GUESS.test(String(name ?? ''));
+}
+
+export function isSystemCard() {
+    const rec = characterRecord(false);
+    if (typeof rec?.system === 'boolean') return rec.system;
+    if (!characterKey()) return false;
+    return guessSystemCard();
+}
+
+export function setSystemCard(on) {
+    const rec = characterRecord(true);
+    if (!rec) return;
+    rec.system = Boolean(on);
+    saveSettings();
 }
 
 export function getCharacterScope() {

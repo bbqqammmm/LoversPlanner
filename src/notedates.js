@@ -101,7 +101,7 @@ export function noteDates(note) {
 }
 
 /** 某一層的故事日期（沒寫就延續前面最近一個有日期的樓層）。 */
-function floorDate(index) {
+export function floorDate(index) {
     const list = aiIndices().filter((i) => i <= index);
     for (let k = list.length - 1; k >= 0; k--) {
         const d = entryDate(getEntry(list[k]));

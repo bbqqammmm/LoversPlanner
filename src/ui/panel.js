@@ -115,6 +115,7 @@ const NUMBER_LIMITS = {
     'recall.budget': [0, 20000],
     'recall.noteTopK': [0, 50],
     'recall.threshold': [0, 100],
+    'recall.rerank.threshold': [0, 100],
     'carry.recapLength': [50, 4000],
     'memories.everyN': [1, 100],
     'memories.count': [1, 5],
@@ -3614,6 +3615,12 @@ function renderSettings() {
         <div class="lp-row">${inline('set.vector.threshold', { n: numberInput('recall.threshold', t('set.vector.threshold.aria')) })}</div>
         ${r.notes ? `<div class="lp-row">${inline('set.vector.noteTopK', { n: numberInput('recall.noteTopK', t('set.vector.noteTopK.aria')) })}</div>` : ''}
         <div class="lp-note">${esc(t('set.vector.thresholdNote'))}</div>
+        ${checkbox('recall.rerank.enabled', t('set.rerank.enabled'), true)}
+        <div class="lp-note">${esc(t('set.rerank.desc'))}</div>
+        ${r.rerank?.enabled ? `
+          <label class="lp-row"><span class="lp-label">${esc(t('set.rerank.model'))}</span>
+            <input type="text" class="text_pole lp-grow" data-path="recall.rerank.model" value="${esc(r.rerank.model ?? '')}" autocomplete="off" spellcheck="false"></label>
+          <div class="lp-row">${inline('set.rerank.threshold', { n: numberInput('recall.rerank.threshold', t('set.rerank.threshold.aria')) })}</div>` : ''}
         <div class="lp-row">
           <button type="button" class="menu_button lp-btn" data-action="vector-warm"${view.vector.busy || !r.vector.url || !r.vector.model ? ' disabled' : ''}>${esc(t('set.vector.warm'))}</button>
           <span class="lp-note">${esc(t('set.vector.warm.desc'))}</span>
@@ -5543,6 +5550,7 @@ function recallDetails(sel) {
         : sel.vector === 'error' ? t('preview.vector.error', { error: sel.error })
             : t('preview.vector.off');
     lines.push(`<div class="lp-note${sel.vector === 'error' ? ' lp-warn-text' : ''}" data-role="preview-vector">${esc(vec)}</div>`);
+    if (sel.rerank === 'ok' || sel.rerank === 'error') lines.push(`<div class="lp-note${sel.rerank === 'error' ? ' lp-warn-text' : ''}" data-role="preview-rerank">${esc(sel.rerank === 'ok' ? t('sent.rerank.ok') : t('sent.rerank.error', { error: sel.rerankError }))}</div>`);
     const pct = (x) => `${Math.round(x * 100)}%`;
     if (sel.filtered) {
         const notes = getNotes().notes;

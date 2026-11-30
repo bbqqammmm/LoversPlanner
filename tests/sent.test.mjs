@@ -26,8 +26,10 @@ const fakeEmbed = (text) => [0.05, ...DIMS.map((words) => words.reduce((n, w) =>
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.text().includes('status of 500')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.text().includes('status of 404') && !m.text().includes('status of 500')) errors.push('console: ' + m.text()); });
 let embedFail = false;
+// 這個假的服務沒有 /rerank（v0.13.74）：重排連不上，退回只用向量。
+await page.route('https://embed.test/v1/rerank', (route) => route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
 await page.route('https://embed.test/v1/embeddings', async (route) => {
   if (embedFail) return route.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":{"message":"boom"}}' });
   const body = JSON.parse(route.request().postData());

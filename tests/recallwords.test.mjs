@@ -29,10 +29,8 @@ function fakeEmbed(text) {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.text().includes('status of 404')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push('console: ' + m.text()); });
 const embedded = [];
-// 這個假的服務沒有 /rerank（v0.13.74）：重排連不上，退回只用向量。
-await page.route('https://embed.test/v1/rerank', (route) => route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
 await page.route('https://embed.test/v1/embeddings', async (route) => {
   const body = JSON.parse(route.request().postData());
   embedded.push(...body.input);

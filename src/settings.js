@@ -6,7 +6,6 @@ import { guestOn } from './guests.js';
 
 export const VECTOR_URL = 'https://api.siliconflow.cn/v1';
 export const VECTOR_MODEL = 'BAAI/bge-m3';
-export const RERANK_MODEL = 'BAAI/bge-reranker-v2-m3';
 
 export const DEFAULTS = Object.freeze({
     enabled: true,
@@ -118,9 +117,6 @@ export const DEFAULTS = Object.freeze({
         threshold: 45, // 向量相似度門檻（%）
         // 預填硅基流動和推薦模型（使用者要求），只要自己填 Key。
         vector: { enabled: false, url: VECTOR_URL, key: '', model: VECTOR_MODEL },
-        // 重排（v0.13.74，使用者回報「找回來的不算很相關」）：用向量的同一個網址和 Key 打 /rerank，
-        // 分數到 threshold（%）才算相關；連不上就退回只用向量。
-        rerank: { enabled: true, model: RERANK_MODEL, threshold: 30 },
     },
     // 帶到新聊天的摘要：'condense' 請模型濃縮成一段 | 'raw' 原樣帶過去。recapLength：濃縮成大約幾個字。
     carry: { recapMode: 'condense', recapLength: 400, diary: true }, // diary：開新聊天時日記也帶過去（和摘要分開，v0.13.54）

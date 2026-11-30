@@ -21,7 +21,7 @@ import { getNotes, leadRoles, noteLine } from './notes.js';
 import { isSystemCard } from './scope.js';
 import { sceneLine } from './lines.js';
 import { structure } from './compress.js';
-import { cosine, rerankTexts } from './api/embed.js';
+import { cosine } from './api/embed.js';
 import { ApiError } from './api/custom.js';
 import { getVectors } from './vectors.js';
 import { errorText } from './errors.js';
@@ -34,23 +34,24 @@ import { diaryRanges } from './diary.js';
 import { t } from './i18n.js';
 
 /**
- * 拿來比對向量的：使用者最新的話，加上前一則 AI 回覆的最後這麼多字（當作在聊什麼的背景）。
- * （v0.13.74 以前是「最近原文的最後 1500 字」，大部分是 AI 的長回覆，什麼都沾一點，找回來的都只是有點像。）
+ * 拿來比對向量、重排的：上一層的摘要＋使用者最新輸入的全文（v0.13.75，使用者要求）。
+ * （v0.13.74 以前是「最近原文的最後 1500 字」，大部分是 AI 的長回覆，什麼都沾一點；
+ *  v0.13.74 用上一則回覆的最後 300 字，一層上千字、小劇場幾千字時只看到結尾。）
+ * 上一層還沒有摘要時，原文取開頭、中間、結尾各 SCENE_PART 字。
  */
-const CONTEXT_CHARS = 300;
+const SCENE_PART = 300;
+/** 使用者的輸入超過這麼多字（模型一次吃得下的上限附近）才截：留開頭和結尾各一半。 */
+const WORDS_MAX = 6000;
 /**
- * 向量的相對門檻（v0.13.74）：bge-m3 這類模型，不相關的中文也常有 40～60% 相似度，只看絕對門檻幾乎每條都過。
- * 候選夠多時，還要比所有候選的中位數高出這麼多才算「真的比較像」。
+ * 向量的相對門檻：bge-m3 這類模型，不相關的中文也常有 40～60% 相似度，只看絕對門檻幾乎每條都過。
+ * 候選夠多時，還要比所有候選的中位數高出 VEC_MARGIN、比平均高出 VEC_Z 個標準差，才算「真的比較像」。
+ * v0.13.75 用真的 bge-m3 和虛構的 25 層故事、13 個情境實測調的（SPEC 7.1）：0.15 時「第一次做的事」都不送、
+ * 主要該想起的 11 條找到 10 條；0.12 會多塞一倍，0.16 開始漏。
+ * （v0.13.74 的重排拿掉了：bge-reranker 是為問答訓練的，聊天的一句話它認不出是在說哪件往事，實測反而漏掉大半。）
  */
-const VEC_MARGIN = 0.08;
+const VEC_MARGIN = 0.15;
 const VEC_MARGIN_MIN = 6;
-/** 也要比平均高出這麼多個標準差（很多段在講別的事時，平淡的那幾段不會因此看起來比較像）。 */
-const VEC_Z = 1.25;
-/** 重排：向量分數最高的這麼多段送去重排。 */
-const RERANK_POOL = 30;
-const RERANK_TIMEOUT_MS = 15000;
-/** 重排連不上（例如服務沒有 /rerank）：這麼久之內不再試，直接用向量。 */
-const RERANK_BACKOFF_MS = 10 * 60 * 1000;
+const VEC_Z = 1;
 /** 向量最多等多久，超過就改用關鍵字，不要卡住生成。 */
 const VECTOR_TIMEOUT_MS = 25000;
 /** 預覽時向量出錯後，多久之內不再重試（避免每次重畫都去連）。 */
@@ -186,13 +187,41 @@ function focusText(limit) {
     return out.join('\n').slice(-FOCUS_CHARS).toLowerCase();
 }
 
-/** 前一則 AI 回覆的最後一段（向量、重排的查詢用來補背景）。 */
-function contextTail(limit) {
+/** 太長的文字留開頭和結尾。 */
+function headTail(text, max) {
+    const s = String(text ?? '');
+    return s.length <= max ? s : `${s.slice(0, max / 2)}\n…\n${s.slice(-max / 2)}`;
+}
+
+/** 使用者最新輸入的全文（連續好幾則都算；向量、重排用）。 */
+export function latestWords(limit) {
+    const chat = getChat();
+    const out = [];
+    let ai = 0;
+    for (let i = limit - 1; i >= 0; i--) {
+        const m = chat[i];
+        if (!m || m.is_system || typeof m.mes !== 'string') continue;
+        if (m.is_user) out.unshift(cleanForSummary(m.mes));
+        else if (out.length || ++ai > 2) break;
+    }
+    return headTail(out.join('\n').trim(), WORDS_MAX).toLowerCase();
+}
+
+/**
+ * 上一層在講什麼（向量、重排的查詢用來補背景）：有摘要就用摘要（整層的重點，不管多長），
+ * 還沒有就用原文的開頭、中間、結尾。
+ */
+export function previousScene(limit) {
     const chat = getChat();
     for (let i = limit - 1; i >= 0; i--) {
         const m = chat[i];
         if (!m || m.is_system || m.is_user || typeof m.mes !== 'string') continue;
-        return cleanForSummary(m.mes).slice(-CONTEXT_CHARS).toLowerCase();
+        const e = getEntry(i);
+        if ((e?.status === 'ok' || e?.status === 'side') && e.summary) return sceneLine(e).toLowerCase();
+        const raw = cleanForSummary(m.mes);
+        if (raw.length <= SCENE_PART * 3) return raw.toLowerCase();
+        const mid = Math.floor((raw.length - SCENE_PART) / 2);
+        return [raw.slice(0, SCENE_PART), raw.slice(mid, mid + SCENE_PART), raw.slice(-SCENE_PART)].join('\n…\n').toLowerCase();
     }
     return '';
 }
@@ -211,14 +240,6 @@ function median(list) {
     const a = [...list].sort((x, y) => x - y);
     const m = Math.floor(a.length / 2);
     return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
-}
-
-let lastRerankError = { at: 0, text: '' };
-
-function rerankConfig(vec) {
-    const rr = getSettings().recall?.rerank;
-    if (!vec || !rr?.enabled || !rr.model) return null;
-    return { ...rr, url: vec.url, key: vec.key };
 }
 
 /** 節日 → 月-日（農曆的節日每年不同，不放）。 */
@@ -480,10 +501,10 @@ export async function selectRelevant({ keepFrom, limit = getChat().length, previ
     // ===== 向量 =====
     const cfg = vectorConfig();
     let sims = null;
-    out.rerank = 'off';
-    // 向量（和重排）用的查詢：使用者最新的話；前一則 AI 回覆的結尾當背景（v0.13.74）。
-    const tail = contextTail(limit);
-    if (cfg && (focus.trim() || tail) && (rest.length || candidates.length || diaryCands.length)) {
+    // 向量（和重排）用的查詢：使用者最新輸入的全文；上一層的摘要當背景（v0.13.75）。
+    const said = cfg ? latestWords(limit) : '';
+    const scene = cfg ? previousScene(limit) : '';
+    if (cfg && (said || scene) && (rest.length || candidates.length || diaryCands.length)) {
         if (preview && Date.now() - lastVectorError.at < PREVIEW_BACKOFF_MS) {
             out.vector = 'error';
             out.error = lastVectorError.text;
@@ -491,7 +512,7 @@ export async function selectRelevant({ keepFrom, limit = getChat().length, previ
             try {
                 const names = leadNames();
                 const vt = (x) => vectorText(x, names);
-                const queries = [...new Set([focus.trim(), `${tail}\n${focus}`.trim()].filter(Boolean).map(vt))].filter(Boolean);
+                const queries = [...new Set([said, `${scene}\n${said}`.trim()].filter(Boolean).map(vt))].filter(Boolean);
                 const docs = [...rest.map(noteLine), ...candidates.map((c) => c.line), ...diaryCands.map((c) => c.line)];
                 const inputs = [...queries, ...docs.map(vt)];
                 const { vectors, fetched } = await withTimeout(getVectors(cfg, inputs), VECTOR_TIMEOUT_MS);
@@ -515,34 +536,6 @@ export async function selectRelevant({ keepFrom, limit = getChat().length, previ
         const mean = sims.reduce((a, b) => a + b, 0) / sims.length;
         const sd = Math.sqrt(sims.reduce((a, b) => a + (b - mean) ** 2, 0) / sims.length);
         vecOk = sims.map((x) => x >= threshold && x - med >= VEC_MARGIN && (!enough || !sd || (x - mean) / sd >= VEC_Z));
-    }
-
-    // ===== 重排（v0.13.74）：向量最像的幾段再請重排模型認真打分，分數夠高才算相關；沒有就一段都不送 =====
-    const rcfg = sims ? rerankConfig(cfg) : null;
-    if (rcfg) {
-        if (Date.now() - lastRerankError.at < RERANK_BACKOFF_MS) {
-            out.rerank = 'error';
-            out.rerankError = lastRerankError.text;
-        } else {
-            try {
-                const docs = [...rest.map(noteLine), ...candidates.map((c) => c.line), ...diaryCands.map((c) => c.line)];
-                const top = sims.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).slice(0, RERANK_POOL).map(([, k]) => k);
-                const query = `${tail ? `${tail}\n` : ''}${focus}`.trim().slice(-(CONTEXT_CHARS + FOCUS_CHARS));
-                const scores = await withTimeout(rerankTexts(rcfg, rcfg.model, query, top.map((k) => docs[k])), RERANK_TIMEOUT_MS);
-                const cut = (Number(rcfg.threshold) || 0) / 100;
-                // 重排過的換成重排的分數；沒送去重排的（向量就不像）當成 0。
-                const next = sims.map(() => 0);
-                top.forEach((k, n) => { next[k] = scores[n]; });
-                sims = next;
-                vecOk = sims.map((x) => x > 0 && x >= cut);
-                out.rerank = 'ok';
-            } catch (e) {
-                console.warn(LOG_PREFIX, '重排失敗，這次只用向量', e);
-                out.rerank = 'error';
-                out.rerankError = errorText(e);
-                lastRerankError = { at: Date.now(), text: out.rerankError };
-            }
-        }
     }
 
     if (sims && out.filtered) {

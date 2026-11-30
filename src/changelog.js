@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.75',
+        fix: {
+            'zh-TW': ['🎯 向量找回再調準（用真的 bge-m3 實測過）：拿來比的改成「上一層的摘要＋你最新輸入的全文」，一層幾千字、長長的小劇場指令也看得到全部，不只看結尾；要明顯比其他段像才送，「第一次做的事」這種沒有相關舊事的回合，就一段都不送。上一版的「重排」拿掉了：實測它認不出聊天的一句話在說哪件往事，反而漏掉大半，不用另外設定。'],
+            'zh-CN': ['🎯 向量找回再调准（用真的 bge-m3 实测过）：拿来比的改成「上一层的摘要＋你最新输入的全文」，一层几千字、长长的小剧场指令也看得到全部，不只看结尾；要明显比其他段像才发送，「第一次做的事」这种没有相关旧事的回合，就一段都不发。上一版的「重排」拿掉了：实测它认不出聊天的一句话在说哪件往事，反而漏掉大半，不用另外设置。'],
+            en: ['🎯 Vector recall tuned further (measured with the real bge-m3): matching now uses the previous floor\'s summary plus your full latest input, so long floors and long side-scene prompts count in full, not just their endings; a memory must stand out clearly from the rest to be sent, so turns with nothing related (something happening for the first time) send nothing. The rerank step from the last version is gone: in testing it could not tell which past event a chat line refers to and missed most of them. Nothing to set up.'],
+        },
+    },
+    {
         v: '0.13.74',
         new: {
             'zh-TW': ['🎯 向量找回更準：加了「重排」（硅基流動的 bge-reranker-v2-m3，免費，用向量的同一把 Key），向量最像的幾段再逐條認真打分，真的相關才送；這回沒有相關的舊事（例如第一次做的事），就一段都不送，不再硬湊幾條只是有點像的。比對時只看你剛說的話和上一則回覆的結尾，也不再被到處都是的主角名字干擾。設定 › 只送相關的＋回憶召回 可以關掉或調門檻。'],

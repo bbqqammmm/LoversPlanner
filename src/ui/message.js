@@ -144,8 +144,7 @@ export function sentHtml(index) {
     }
     if (r.filtered && !r.notes.length && !r.floors.length && !r.reminders.length && !diary.length) html += `<div class="lp-note">${esc(t('sent.none'))}</div>`;
     const vector = r.vector === 'ok' ? t('sent.vector.ok', { n: r.fetched }) : r.vector === 'error' ? t('sent.vector.error', { error: r.error }) : t('sent.vector.off');
-    const rerank = r.rerank === 'ok' ? `<br>${esc(t('sent.rerank.ok'))}` : r.rerank === 'error' ? `<br>${esc(t('sent.rerank.error', { error: r.rerankError }))}` : '';
-    html += `<div class="lp-sent-foot${r.vector === 'error' || r.rerank === 'error' ? ' lp-warn' : ''}">${esc(vector)}${rerank}<br>${esc(t('sent.tokens', { n: r.injectedTokens.toLocaleString(), saved: r.hiddenTokens.toLocaleString() }))}</div>`;
+    html += `<div class="lp-sent-foot${r.vector === 'error' ? ' lp-warn' : ''}">${esc(vector)}<br>${esc(t('sent.tokens', { n: r.injectedTokens.toLocaleString(), saved: r.hiddenTokens.toLocaleString() }))}</div>`;
     return `<details class="lp-sent" data-role="sent"><summary>${esc(t('sent.title'))} <span class="lp-sent-sum">${esc(parts.join('・'))}</span></summary>${html}</details>`;
 }
 

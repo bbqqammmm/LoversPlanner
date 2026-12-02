@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.76',
+        fix: {
+            'zh-TW': ['📶 向量偶爾連不上（手機切 App、訊號抖一下、對方太擠）時，會等一下自動再試一次，還是不行才這一回改用關鍵詞，不會一抖就看到「向量出錯」。'],
+            'zh-CN': ['📶 向量偶尔连不上（手机切 App、信号抖一下、对方太挤）时，会等一下自动再试一次，还是不行才这一回改用关键词，不会一抖就看到「向量出错」。'],
+            en: ['📶 When vectors occasionally fail to connect (switching apps, a network blip, the service being busy), the plugin waits a moment and tries once more; only if that also fails does that turn fall back to keywords.'],
+        },
+    },
+    {
         v: '0.13.75',
         fix: {
             'zh-TW': ['🎯 向量找回再調準（用真的 bge-m3 實測過）：拿來比的改成「上一層的摘要＋你最新輸入的全文」，一層幾千字、長長的小劇場指令也看得到全部，不只看結尾；要明顯比其他段像才送，「第一次做的事」這種沒有相關舊事的回合，就一段都不送。上一版的「重排」拿掉了：實測它認不出聊天的一句話在說哪件往事，反而漏掉大半，不用另外設定。'],

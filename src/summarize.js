@@ -18,6 +18,7 @@ import { formatNotesForPrompt, invalidateNotes, normalizeModelOps, replay } from
 import { buildL1Parts } from './l1rules.js';
 import { parseJsonLenient } from './json.js';
 import { cleanForSummary, extractRef, extractTheater } from './filter.js';
+import { statusScene, xianxiaOn } from './xianxia.js';
 import { calendarOn, cleanEvents, entryDate, normDate, readDate, setDateHint } from './calendar.js';
 import { promptDate } from './calendars.js';
 import { cleanKeepsakes, memoriesOn } from './memories.js';
@@ -461,6 +462,9 @@ export function applyL1Result(index, parsed, { notesBefore, hash, by }) {
     const blockOps = Array.isArray(prev?.ops) ? prev.ops.filter((op) => op.block) : [];
     if (blockOps.length) ops = [...blockOps, ...ops.filter((op) => !blockOps.some((o) => o.id === op.id && o.op === 'add'))];
     // 沒勾的欄位模型不會回報；沿用舊值，重新勾起來時資料還在。
+    // 🏮 修真模式：日期、時辰、地點照這一層的狀態欄（有寫的才換）
+    const bar = xianxiaOn() ? statusScene(getChat()[index]?.mes ?? '', previousDate(index)) : null;
+    if (bar) parsed = { ...parsed, time: bar.time || parsed.time, location: bar.location || parsed.location };
     const keep = (key, field) => (isTracked(key) ? parsed[field] : (prev?.[field] ?? parsed[field]));
     // 摘要途中原文被改的話，hash 對不上，會自動顯示成「過期」。
     setEntry(index, withHistory({
@@ -468,7 +472,7 @@ export function applyL1Result(index, parsed, { notesBefore, hash, by }) {
         characters: keep('cast', 'characters'), summary: parsed.summary, ops, hash, at: Date.now(), by,
         // 行事曆：沒開的話沿用舊的，重新打開時資料還在。
         ...(calendarOn()
-            ? { date: readDate(parsed.date, previousDate(index)) || previousDate(index), events: cleanEvents(parsed.events) }
+            ? { date: bar?.date || readDate(parsed.date, previousDate(index)) || previousDate(index), events: cleanEvents(parsed.events) }
             : { date: prev?.date ?? '', events: prev?.events ?? [] }),
         // 回憶錄：模型挑的值得珍藏的時刻（沒開的話沿用舊的）。
         keepsakes: memoriesOn() && getSettings().memories?.auto ? cleanKeepsakes(parsed.keepsakes) : (prev?.keepsakes ?? []),

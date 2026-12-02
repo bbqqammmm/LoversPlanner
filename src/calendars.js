@@ -120,6 +120,25 @@ function cnDay(d) {
 function parseCn(s) {
     const t = String(s ?? '').trim();
     if (/^\d+$/.test(t)) return Number(t);
+    // 一個字一個字唸的年份（修真卡的「天衍历三七二一年」「二〇二五年」）
+    if (/^[〇零一二三四五六七八九]{2,}$/.test(t)) return Number([...t].map((c) => (c === '零' ? 0 : DIGITS.indexOf(c))).join(''));
+    // 有千、百的（「三千七百二十一」「一百零五」）
+    if (/[千百]/.test(t)) {
+        const one = (c) => (c === '兩' || c === '两' ? 2 : DIGITS.indexOf(c));
+        let rest = t;
+        let total = 0;
+        for (const [unit, n] of [['千', 1000], ['百', 100]]) {
+            const m = rest.match(new RegExp(`^([一二三四五六七八九兩两])?${unit}`));
+            if (!m) continue;
+            total += (m[1] ? one(m[1]) : 1) * n;
+            rest = rest.slice(m[0].length);
+        }
+        rest = rest.replace(/^[零〇]/, '');
+        if (/[千百]/.test(rest)) return NaN;
+        if (!rest) return total;
+        const tail = parseCn(rest);
+        return Number.isNaN(tail) ? NaN : total + tail;
+    }
     if (t === '元' || t === '正') return 1;
     if (t === '冬') return 11;
     if (t === '臘' || t === '腊') return 12;
@@ -247,7 +266,7 @@ function parseText(text, st) {
     }
     if (st.era) s = s.split(st.era).join('');
     let y = null;
-    const ym = s.match(/(元|[〇一二三四五六七八九十百\d]+)年/);
+    const ym = s.match(/(元|[〇零一二三四五六七八九十百千兩两\d]+)年/);
     if (ym) {
         y = parseCn(ym[1]);
         s = s.slice(ym.index + ym[0].length);
@@ -324,7 +343,8 @@ function dayText(p, st) {
 }
 
 function yearText(y, st) {
-    if (st.type === 'custom') return (st.yearLabel || '第{y}年').replace('{y}', y);
+    // {Y}：一個字一個字的中文數字（「天衍历{Y}年」→ 天衍历三七二一年）
+    if (st.type === 'custom') return (st.yearLabel || '第{y}年').replace('{y}', y).replace('{Y}', String(y).replace(/\d/g, (d) => DIGITS[d]));
     return cnYear(y, st);
 }
 

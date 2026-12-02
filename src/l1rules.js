@@ -8,10 +8,12 @@ import { ACTIVE_CAL_TYPES, calendarOn, calTracked, normDate, startDate as storyS
 import { isGregorian, promptDate, promptInfo } from './calendars.js';
 import { memoriesOn } from './memories.js';
 import { guestFields, guestTitle } from './guests.js';
+import { xianxiaOn } from './xianxia.js';
 
 const TEXT = {
     'zh-TW': {
         time: 'time：這一段發生的故事內時間（例如「第三天 晚上」）。沒提到就延續上一層；完全無法判斷就留空字串。',
+        timeXianxia: 'time：這一段發生的時辰，用十二時辰寫（子時、丑時……亥時，可以加「初」「正」或幾刻，例如「未時三刻」）。沒提到就延續上一層；完全無法判斷就留空字串。',
         location: 'location：發生的地點。沒提到就延續上一層；地點有移動可以寫「A → B」。',
         cast: 'characters：這一段出場的人物名字（陣列）。',
         summary: 'summary：不超過 {length} 字，1～3 句，只寫重點：誰做了什麼、結果如何、關係或情緒有什麼變化。',
@@ -74,6 +76,7 @@ const TEXT = {
     },
     'zh-CN': {
         time: 'time：这一段发生的故事内时间（例如「第三天 晚上」）。没提到就延续上一层；完全无法判断就留空字符串。',
+        timeXianxia: 'time：这一段发生的时辰，用十二时辰写（子时、丑时……亥时，可以加「初」「正」或几刻，例如「未时三刻」）。没提到就延续上一层；完全无法判断就留空字符串。',
         location: 'location：发生的地点。没提到就延续上一层；地点有移动可以写「A → B」。',
         cast: 'characters：这一段出场的人物名字（数组）。',
         summary: 'summary：不超过 {length} 字，1～3 句，只写重点：谁做了什么、结果如何、关系或情绪有什么变化。',
@@ -136,6 +139,7 @@ const TEXT = {
     },
     en: {
         time: 'time: when this happens in the story (e.g. "day three, evening"). If not mentioned, carry over from the previous floor; if impossible to tell, use an empty string.',
+        timeXianxia: 'time: the double-hour (shichen) when this happens, written in Chinese (子时, 丑时 … 亥时, optionally with 初/正 or quarters, e.g. 未时三刻). If not mentioned, carry over from the previous floor; if impossible to tell, use an empty string.',
         location: 'location: where it happens. If not mentioned, carry over from the previous floor; for a change of place write "A → B".',
         cast: 'characters: names of the characters who appear (array).',
         summary: 'summary: at most {length} words, 1–3 sentences, only the essentials: who did what, how it turned out, and any change in the relationship or mood.',
@@ -230,7 +234,8 @@ export function buildL1Parts({ length, char, user, chapter = false, previousDate
     const scene = ['time', 'location', 'cast'].filter(isTracked);
 
     const rules = [];
-    for (const key of scene) rules.push(chapter ? T[`${key}Chapter`] : T[key]);
+    // 🏮 修真模式：時間用十二時辰
+    for (const key of scene) rules.push(chapter ? T[`${key}Chapter`] : (key === 'time' && xianxiaOn() ? T.timeXianxia : T[key]));
     // 行事曆：故事裡的日期。
     const cal = calendarOn();
     if (cal) {

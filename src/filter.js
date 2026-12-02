@@ -7,6 +7,7 @@
 // （欄位名稱在 filter.refKeys）抽出來另外附給模型，用來判斷日期、時間、地點。狀態欄常常是日期最準的地方。
 
 import { getSettings, saveSettings } from './settings.js';
+import { statusRef, stripPanels, xianxiaOn } from './xianxia.js';
 
 const THINKING = ['think', 'thinking', 'thought', 'thoughts', 'reasoning', 'reflection', '思考', '思維鏈', '思维链', '思維', '思维', '內心', '内心'];
 const STATUS = ['status', 'statusbar', 'status_bar', 'state', '狀態欄', '状态栏', '狀態', '状态'];
@@ -128,6 +129,8 @@ export function parseTagList(text) {
 function dropTag(text, name, { prefilled = false } = {}) {
     const n = escapeRe(name);
     let out = text.replace(new RegExp(`<\\s*${n}(?:\\s[^>]*)?>[\\s\\S]*?<\\s*\\/\\s*${n}\\s*>`, 'gi'), '');
+    // [狀態欄]…[/狀態欄] 這種方括號的寫法也算（v0.13.77）
+    out = out.replace(new RegExp(`\\[\\s*${n}\\s*\\][\\s\\S]*?\\[\\s*\\/\\s*${n}\\s*\\]`, 'gi'), '');
     // 思維鏈只有結尾沒有開頭（開頭被預填掉了）：結尾之前的全部都是它。
     if (!prefilled) return out;
     const close = new RegExp(`<\\s*\\/\\s*${n}\\s*>`, 'i');
@@ -196,6 +199,13 @@ function linesOf(text) {
  * 每個值最多 80 字，同樣的只留一次。
  */
 export function extractRef(text, rules = getSettings().filter) {
+    // 🏮 修真模式：狀態欄的日期、時辰、地點一定附上
+    const bar = xianxiaOn() ? statusRef(text) : '';
+    const rest = refLines(text, rules);
+    return [bar, rest].filter(Boolean).join('\n');
+}
+
+function refLines(text, rules) {
     const tags = parseTagList(rules?.ref);
     if (!tags.length) return '';
     const keys = new Set(parseTagList(rules.refKeys).map((x) => x.toLowerCase()));
@@ -204,8 +214,8 @@ export function extractRef(text, rules = getSettings().filter) {
     const out = [];
     for (const name of tags) {
         const n = escapeRe(name);
-        for (const m of src.matchAll(new RegExp(`<\\s*${n}(?:\\s[^>]*)?>([\\s\\S]*?)<\\s*\\/\\s*${n}\\s*>`, 'gi'))) {
-            for (const line of linesOf(m[1])) {
+        for (const m of src.matchAll(new RegExp(`<\\s*${n}(?:\\s[^>]*)?>([\\s\\S]*?)<\\s*\\/\\s*${n}\\s*>|\\[\\s*${n}\\s*\\]([\\s\\S]*?)\\[\\s*\\/\\s*${n}\\s*\\]`, 'gi'))) {
+            for (const line of linesOf(m[1] ?? m[2])) {
                 const kv = keyValue(line);
                 if (!kv || !kv[1] || !keys.has(kv[0].toLowerCase())) continue;
                 const item = `${kv[0]}: ${kv[1].slice(0, 80)}`;
@@ -220,6 +230,8 @@ export function extractRef(text, rules = getSettings().filter) {
 export function cleanForSummary(text, rules = getSettings().filter) {
     let out = String(text ?? '');
     if (!rules) return out;
+    // 🏮 修真模式：狀態欄、屬性面板、任務、成就都不當正文（任務簿另外記）
+    if (xianxiaOn()) out = stripPanels(out);
     const only = parseTagList(rules.only);
     if (only.length) out = onlyTags(out, only);
     // keep：使用者選了「讀」的標籤，內建的清單也不拿掉。

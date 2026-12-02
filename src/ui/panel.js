@@ -59,6 +59,7 @@ import {
     annivText, calendarHasWeeks, cellText, dateInput, dayLabel, monthKey, nextAnniversary, normMonthDay, oldCalendarFloors, plainDay, shortDay, tinyDay,
 } from '../calendar.js';
 import { calStyle, maxDayOf, monthOptions, setCalStyle, STYLES as CAL_STYLES } from '../calendars.js';
+import { questBook, setXianxia, xianxiaOn } from '../xianxia.js';
 import {
     addNoteManual, changeQuantity, closedNotes, completeNoteManual, deleteNoteManual, getNotes, invalidateNotes, NOTE_FIELDS, NOTE_TYPES,
     DATE_FIELDS, displayTitle, fieldLabel, fieldsOf, keyField, leadRoles, noteTitle, notesWithoutTitle, NUMBER_FIELDS, setRoleManual,
@@ -76,7 +77,7 @@ import {
 // 「行事曆／約定」：行事曆和約定、待辦合成一個分頁（v0.12.9，使用者要求），分頁的 key 沿用 notes。
 // diary：📖 日記（v0.13.44 從摘要分頁搬出來，使用者要求）：舊聊天整理＋日記。
 // guests：🏨 客人簿（v0.13.63），每個聊天自己開。
-const TABS = ['summary', 'characters', 'items', 'guests', 'notes', 'memories', 'diary', 'done', 'settings'];
+const TABS = ['summary', 'characters', 'items', 'guests', 'notes', 'quests', 'memories', 'diary', 'done', 'settings'];
 
 /** 每個分頁放哪些記事類型（記事分頁＝約定＋待辦）。 */
 const TAB_TYPES = { characters: ['character'], items: ['item'], guests: ['guest'], notes: ['promise', 'todo'] };
@@ -88,6 +89,7 @@ function visibleTabs() {
         if (TAB_TYPES[tab]) return TAB_TYPES[tab].some(isTracked);
         if (tab === 'done') return ['item', 'promise', 'todo'].some(isTracked);
         if (tab === 'memories') return memoriesOn();
+        if (tab === 'quests') return xianxiaOn();
         return true;
     });
 }
@@ -556,6 +558,7 @@ function renderTab() {
         case 'notes':
             // 月曆在最上面，下面是約定、待辦。
             return `${calendarOn() ? renderCalendarTab() : ''}${renderNotesTab(TAB_TYPES.notes.filter(isTracked))}`;
+        case 'quests': return renderQuestsTab();
         case 'memories': return renderMemoriesTab();
         case 'diary': return renderDiaryTab();
         case 'done': return renderDoneTab();
@@ -3167,6 +3170,55 @@ function renderDoneTab() {
       </div>`;
 }
 
+// ===== 🏮 任務（修真模式，v0.13.77）=====
+// 從回覆裡的面板、[新任务]、[任务结算]、【成就：…】讀出來，只給人看，不送給模型。
+
+function questFields(fields, skip = []) {
+    return Object.entries(fields ?? {}).filter(([k, v]) => v && !skip.includes(k))
+        .map(([k, v]) => `<div class="lp-note-line"><span class="lp-label">${esc(k)}</span> ${esc(v)}</div>`).join('');
+}
+
+function questWhere(x) {
+    return `<span class="lp-note">${esc(t('quest.floor', { n: x.index }))}${x.when ? ` · ${esc(x.when)}` : ''}</span>`;
+}
+
+function renderQuestsTab() {
+    if (!isActive()) return '';
+    const book = questBook();
+    const due = (x) => {
+        if (!x.due) return '';
+        const left = x.left === null ? '' : x.left < 0 ? t('quest.overdue', { n: -x.left }) : x.left === 0 ? t('quest.dueToday') : t('quest.left', { n: x.left });
+        return `<span class="lp-badge">⏳ ${esc(t('quest.due', { date: shortDay(x.due) }))}${left ? ` · ${esc(left)}` : ''}</span>`;
+    };
+    const active = book.active.map((x) => `
+      <div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">
+        <div class="lp-row"><span class="lp-chip-static">${esc(x.kind)}</span><span class="lp-note-title">${esc(x.title)}</span>${due(x)}</div>
+        ${questFields(x.fields)}
+        ${questWhere(x)}
+      </div></div>`).join('');
+    const results = book.results.map((x) => `
+      <div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">
+        <div class="lp-row">${x.kind ? `<span class="lp-chip-static">${esc(x.kind)}</span>` : ''}<span class="lp-note-title">${esc(x.title)}</span>${x.rating ? `<span class="lp-badge">${esc(x.rating)}</span>` : ''}</div>
+        ${x.rewards.length ? `<div class="lp-note-line">${x.rewards.map((r) => `〔${esc(r)}〕`).join('')}</div>` : ''}
+        ${x.comment ? `<div class="lp-note-line lp-note">${esc(x.comment)}</div>` : ''}
+        ${questWhere(x)}
+      </div></div>`).join('');
+    const achievements = book.achievements.map((x) => `
+      <div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">
+        <div class="lp-row"><span class="lp-note-title">🏆 ${esc(x.name)}</span></div>
+        ${questFields(x.fields)}
+        ${questWhere(x)}
+      </div></div>`).join('');
+    const part = (title, html, empty) => `<div class="lp-label lp-quest-head">${esc(title)}</div>${html ? `<div class="lp-floor-list">${html}</div>` : `<div class="lp-note">${esc(empty)}</div>`}`;
+    return `
+      <div class="lp-summary" data-role="quests">
+        <div class="lp-note">${esc(t('quest.intro'))}</div>
+        ${part(t('quest.active', { n: book.active.length }), active, t('quest.activeEmpty'))}
+        ${part(t('quest.results', { n: book.results.length }), results, t('quest.resultsEmpty'))}
+        ${part(t('quest.achievements', { n: book.achievements.length }), achievements, t('quest.achievementsEmpty'))}
+      </div>`;
+}
+
 // ===== 總搜尋 =====
 
 const GLOBAL_LIMIT = 30;
@@ -3536,6 +3588,8 @@ function renderSettings() {
 
     const c = s.calendar;
     const calendar = `
+      <label class="lp-check"><input type="checkbox" data-xianxia${xianxiaOn() ? ' checked' : ''}><span>${esc(t('set.xianxia'))}</span></label>
+      <div class="lp-note">${esc(t('set.xianxia.note'))}</div>
       ${checkbox('calendar.enabled', t('set.cal.enabled'), true)}
       <div class="lp-note">${esc(t('set.cal.desc'))}</div>
       ${c.enabled ? `
@@ -5229,6 +5283,12 @@ function onSummaryAction(index, act) {
 
 function onChange(e) {
     const el = e.target;
+    // 🏮 修真模式（跟著角色卡）
+    if (el.dataset && 'xianxia' in el.dataset) {
+        setXianxia(el.checked);
+        render();
+        return;
+    }
     // 📅 曆法（跟著角色卡）
     if (el.dataset?.calStyle) {
         const k = el.dataset.calStyle;

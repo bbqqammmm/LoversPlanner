@@ -7,6 +7,20 @@ import { ApiError, authHeaders, fetchJson, normalizeBaseUrl } from './custom.js'
 /** 一次最多送幾段文字（太多容易逾時或超過對方上限）。 */
 const BATCH = 32;
 
+/** 偶爾連不上（手機切 App、訊號抖一下）、對方太擠（429／5xx）：等一下再試一次，還不行才算失敗、這一回改用關鍵詞。 */
+export const RETRY_WAIT_MS = 1500;
+const RETRYABLE = new Set(['network', 'dropped', 'timeout']);
+async function withRetry(fn) {
+    try {
+        return await fn();
+    } catch (e) {
+        const again = e instanceof ApiError && (RETRYABLE.has(e.code) || (e.code === 'http' && (e.status === 429 || e.status >= 500)));
+        if (!again) throw e;
+        await new Promise((r) => setTimeout(r, RETRY_WAIT_MS));
+        return fn();
+    }
+}
+
 /** 把一批文字轉成向量，回傳和 inputs 同順序的 number[][]。 */
 export async function embedTexts({ url, key, model }, inputs) {
     const base = normalizeBaseUrl(url).replace(/\/embeddings$/, '');
@@ -15,11 +29,11 @@ export async function embedTexts({ url, key, model }, inputs) {
     const out = [];
     for (let k = 0; k < inputs.length; k += BATCH) {
         const chunk = inputs.slice(k, k + BATCH);
-        const json = await fetchJson(`${base}/embeddings`, {
+        const json = await withRetry(() => fetchJson(`${base}/embeddings`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...authHeaders(key) },
             body: JSON.stringify({ model, input: chunk }),
-        });
+        }));
         const list = Array.isArray(json?.data) ? [...json.data] : null;
         if (!list || list.length !== chunk.length) throw new ApiError('bad_response', JSON.stringify(json).slice(0, 120));
         list.sort((a, b) => (a?.index ?? 0) - (b?.index ?? 0));

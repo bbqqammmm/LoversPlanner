@@ -191,13 +191,28 @@ export function isTracked(key) {
 }
 
 /** 人物資料的欄位（名字以外都可以關掉）。和 notes.js 的 NOTE_FIELDS.character 同步。 */
-export const CHARACTER_FIELDS = ['name', 'alias', 'identity', 'age', 'birthday', 'relUser', 'relChar', 'appearance', 'outfit', 'status',
+export const CHARACTER_FIELDS = ['name', 'alias', 'identity', 'realm', 'root', 'sect', 'age', 'birthday', 'relUser', 'relChar', 'appearance', 'outfit', 'status',
     'personality', 'likes', 'dislikes', 'habits', 'history', 'note'];
+
+/** 🏮 修真模式才有的人物欄位（v0.13.78）：境界、靈根、宗門名分。 */
+export const XIANXIA_FIELDS = ['realm', 'root', 'sect'];
+
+/** 這張卡有沒有開 🏮 修真模式（settings.characters[頭像].xianxia）。放在這裡，欄位清單和 xianxia.js 都用得到。 */
+export function xianxiaCard() {
+    const c = ctx();
+    const key = c?.characters?.[c?.characterId]?.avatar;
+    return Boolean(key && getSettings().characters?.[key]?.xianxia);
+}
+
+/** 這張卡用得到的人物欄位（修真的那幾個只在修真模式出現）。 */
+export function cardCharFields() {
+    return xianxiaCard() ? CHARACTER_FIELDS : CHARACTER_FIELDS.filter((f) => !XIANXIA_FIELDS.includes(f));
+}
 
 /** 有勾選要記錄的人物欄位（track.fields.x 是 false 就不記）。 */
 export function charFields() {
     const off = getSettings().track?.fields ?? {};
-    return CHARACTER_FIELDS.filter((f) => f === 'name' || off[f] !== false);
+    return cardCharFields().filter((f) => f === 'name' || off[f] !== false);
 }
 
 /** 有勾選的記事類型。 */

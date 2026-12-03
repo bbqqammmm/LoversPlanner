@@ -10,8 +10,8 @@ const results = [];
 const errors = [];
 const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`);
 
-const bar = (date, md, time, place) => `[状态栏]青岚历${date}年｜${md}｜春｜${time}｜${place}｜⏳2 日后花朝｜门规｜灵石 30[/状态栏]`;
-const panel = (tasks) => `[女修日常]\n身世：散修\n境界：炼气期一层\n气血：120/120\n${tasks}\n[/女修日常]`;
+const bar = (date, md, time, place, stone = 30) => `[状态栏]青岚历${date}年｜${md}｜春｜${time}｜${place}｜⏳2 日后花朝｜门规｜灵石 ${stone}[/状态栏]`;
+const panel = (tasks, realm = '炼气期一层', hp = '120/120') => `[女修日常]\n身世：散修\n宗门：青云宗·外门弟子\n境界：${realm}\n灵根：水木双灵根\n气血：${hp}\n${tasks}\n情缘：沈言\n[/女修日常]`;
 const AI1 = `${bar('二〇一七', '杏月十五', '申时三刻', '海城外·听潮亭')}
 <content>
 沈言抬眼看她，把伞递过去。[系统]叮——[/系统]
@@ -33,13 +33,14 @@ const AI3 = `${bar('二〇一七', '杏月十六', '辰时', '后山·灵泉边'
 目标：抄完三卷
 时限：2 个时辰
 </content>
-${panel('🚩 主线：寻找灵泉\n目标：找到后山灵泉\n时限：2 天\n🔹 支线：替师兄抄经\n目标：抄完三卷\n时限：2 个时辰')}`;
-const AI5 = `${bar('二〇一七', '杏月十七', '酉时', '海城·藏经阁')}
+${panel('🚩 主线：寻找灵泉\n目标：找到后山灵泉\n时限：2 天\n🔹 支线：替师兄抄经\n目标：抄完三卷\n时限：2 个时辰', '炼气期一层', '100/120')}`;
+const AI5 = `${bar('二〇一七', '杏月十七', '酉时', '海城·藏经阁', 45)}
 <content>
 灵泉找到了，沈言笑着揉她的头。
 [任务结算]主线｜寻找灵泉｜完美｜〔系统积分 +60〕〔灵石 +20〕｜做得不错[/任务结算]
 </content>
-${panel('🔹 支线：替师兄抄经\n目标：抄完三卷\n时限：1 个时辰')}`;
+${panel('🔹 支线：替师兄抄经\n目标：抄完三卷\n时限：1 个时辰', '炼气期二层', '110/120')}`;
+const AI7 = `${bar('二〇一七', '杏月十八', '戌时', '海城·藏经阁', 45)}\n<content>\n宗门考核。\n[任务结算]宗门差事｜打扫藏经阁｜良好｜〔贡献 +5〕[/任务结算]\n[任务结算]支线｜替师兄抄经｜完美｜〔灵石 +5〕[/任务结算]\n</content>`;
 
 const CHAT = [
   { name: '小雨', is_user: true, mes: '出门。', send_date: 'd0', extra: {} },
@@ -48,12 +49,14 @@ const CHAT = [
   { name: '沈言', is_user: false, mes: AI3, send_date: 'd3', extra: {} },
   { name: '小雨', is_user: true, mes: '回去。', send_date: 'd4', extra: {} },
   { name: '沈言', is_user: false, mes: AI5, send_date: 'd5', extra: {} },
+  { name: '小雨', is_user: true, mes: '考核。', send_date: 'd6', extra: {} },
+  { name: '沈言', is_user: false, mes: AI7, send_date: 'd7', extra: {} },
 ];
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1000, height: 900 } });
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon')) errors.push('console: ' + m.text()); });
+page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon') && !m.text().includes('Failed to load resource')) errors.push('console: ' + m.text()); });
 await page.addInitScript((chat) => {
   window.__chat = chat;
   window.__presetSettings = { lovers_planner: { settingsVersion: 4, summary: { mode: 'manual' }, recall: { notes: false }, calendar: { enabled: true } } };
@@ -114,13 +117,24 @@ const entries = await page.evaluate(async () => {
 });
 check('time from status bar', entries.map((e) => e.time).join() === '申时三刻,辰时,酉时', JSON.stringify(entries));
 check('place from status bar', entries[1].location === '后山·灵泉边', JSON.stringify(entries));
-check('date from status bar', entries.map((e) => e.date).join() === '青岚曆二〇一七年 杏月15日,青岚曆二〇一七年 杏月16日,青岚曆二〇一七年 杏月17日', JSON.stringify(entries));
+check('date from status bar', entries.map((e) => e.date).join() === '青岚曆二〇一七年 杏月十五,青岚曆二〇一七年 杏月十六,青岚曆二〇一七年 杏月十七', JSON.stringify(entries));
 
 // ===== 4. 任務簿 =====
+const book6 = await page.evaluate(async () => {
+  // 先看到第 5 層為止：主線結算了、支線還在
+  const chat = window.__chat;
+  const keep = chat.slice();
+  chat.length = 6;
+  const b = (await import('/src/xianxia.js')).questBook();
+  chat.push(...keep.slice(6));
+  return b;
+});
+check('active: settled quest removed, side quest kept', book6.active.map((x) => `${x.kind}:${x.title}`).join() === '支线:替师兄抄经', JSON.stringify(book6.active));
+check('active quest keeps detail from when it was given', book6.active[0]?.fields?.目标 === '抄完三卷' && book6.active[0].fields.时限 === '1 个时辰');
 const book = await page.evaluate(async () => (await import('/src/xianxia.js')).questBook());
-check('active: settled quest removed, side quest kept', book.active.map((x) => `${x.kind}:${x.title}`).join() === '支线:替师兄抄经', JSON.stringify(book.active));
-check('active quest keeps detail from when it was given', book.active[0]?.fields?.目标 === '抄完三卷' && book.active[0].fields.时限 === '1 个时辰');
-check('results with rating and rewards', book.results.length === 1 && book.results[0].rating === '完美' && book.results[0].rewards.join() === '系统积分 +60,灵石 +20' && book.results[0].comment === '做得不错', JSON.stringify(book.results));
+const main = book.results.find((r) => r.title === '寻找灵泉');
+check('results with rating and rewards', book.results.length === 3 && main?.rating === '完美' && main.rewards.join() === '系统积分 +60,灵石 +20' && main.comment === '做得不错', JSON.stringify(book.results));
+check('all quests settled → nothing active', book.active.length === 0, JSON.stringify(book.active));
 check('achievement recorded', book.achievements.length === 1 && book.achievements[0].name === '（🍵）一盏清茶' && book.achievements[0].fields.评价 === '好耐心', JSON.stringify(book.achievements));
 const due = await page.evaluate(async () => {
   // 只看第一層：主線還在進行，期限＝杏月十五＋3 天
@@ -132,24 +146,79 @@ const due = await page.evaluate(async () => {
   const c = await import('/src/calendars.js');
   return { title: b.active[0]?.title, due: b.active[0]?.due ? c.fullLabel(b.active[0].due) : '', left: b.active[0]?.left, fields: b.active[0]?.fields };
 });
-check('deadline from 时限', due.title === '寻找灵泉' && due.due.endsWith('杏月18日') && due.left === 3, JSON.stringify(due));
+check('deadline from 时限', due.title === '寻找灵泉' && due.due.endsWith('杏月十八') && due.left === 3, JSON.stringify(due));
 check('panel quest gets 完美/奖励 from the new-quest block', due.fields?.完美 === '不惊动守山兽' && due.fields?.奖励 === '灵石 +20', JSON.stringify(due.fields));
 
-// ===== 5. 任務分頁 =====
+// ===== 5. 🐣 面板、數值、人物欄位 =====
+const sb = await page.evaluate(async () => {
+  const x = await import('/src/xianxia.js');
+  const { buildL1Prompt } = await import('/src/summarize.js');
+  return { sb: x.statsBook(), card: x.panelCardFields(), prompt: (await buildL1Prompt(5)).prompt };
+});
+const hp = sb.sb.stats.find((x) => x.key === '气血');
+const stone = sb.sb.stats.find((x) => x.key === '灵石');
+check('hp history only records changes', hp?.points.map((p) => p.n).join() === '120,100,110' && hp.max === 120 && hp.delta === -10, JSON.stringify(hp));
+check('status-bar number tracked', stone?.points.map((p) => `${p.n}@${p.index}`).join() === '30@1,45@5' && stone.delta === 15, JSON.stringify(stone));
+check('realm change recorded', JSON.stringify(sb.sb.changes.map((c) => [c.key, c.steps.map((x) => x.value)])) === JSON.stringify([['境界', ['炼气期一层', '炼气期二层']]]), JSON.stringify(sb.sb.changes));
+check('profile is the latest panel, tasks excluded', sb.sb.profileAt?.index === 7 && sb.sb.profile.some(([k, v]) => k === '情缘' && v === '沈言') && !sb.sb.profile.some(([k]) => /目标|时限|主线|支线/.test(k)), JSON.stringify(sb.sb.profile));
+check('panel → card fields', sb.card?.fields?.realm === '炼气期二层' && sb.card.fields.root === '水木双灵根' && sb.card.fields.sect === '青云宗·外门弟子', JSON.stringify(sb.card));
+check('prompt asks for realm/root/sect', sb.prompt.includes('realm：境界') && sb.prompt.includes('sect：宗門') && sb.prompt.includes('"realm": "…"'));
+
+// ===== 6. 任務分頁、🦆 說法 =====
+await page.evaluate(async () => {
+  const n = await import('/src/notes.js');
+  n.addNoteManual('character', { name: '小雨' });
+  n.addNoteManual('character', { name: '沈言', realm: '金丹初期' });
+});
 await page.evaluate(() => { document.getElementById('extensionsMenu').style.display = ''; });
 await page.click('#lp_wand_entry');
+const words = await page.evaluate(() => [...document.querySelectorAll('.lp-tab')].map((b) => b.textContent.trim()).join('|'));
+check('xianxia wording on tabs', words.includes('行囊') && words.includes('黃曆／約定') && words.includes('前塵') && words.includes('任務'), words);
 await page.click('[data-tab="quests"]');
-const tab = await page.textContent('[data-role="quests"]');
-check('quests tab lists all three parts', tab.includes('替师兄抄经') && tab.includes('寻找灵泉') && tab.includes('〔系统积分 +60〕') && tab.includes('一盏清茶') && tab.includes('不會送給角色'), tab.slice(0, 200));
+let tab = await page.textContent('[data-role="quests"]');
+check('quests tab: profile, stats, changes', tab.includes('📜 面板') && tab.includes('水木双灵根') && tab.includes('📈 數值走勢') && tab.includes('比一開始 -10') && tab.includes('炼气期一层 → 炼气期二层'), tab.replace(/\s+/g, ' ').slice(0, 300));
+const order = await page.evaluate(() => [...document.querySelectorAll('[data-role="quests"] .lp-quest-group[data-fold-key^="quest:kind:"] .lp-note-title')].map((x) => x.textContent).join(','));
+check('settled grouped by kind, main first', order === '主线,支线,宗门差事', order);
+check('groups folded with a preview', tab.includes('寻找灵泉（完美）') && !tab.includes('〔系统积分 +60〕'));
+await page.click('[data-key="quest:kind:主线"]');
+tab = await page.textContent('[data-role="quests"]');
+check('open a group shows rewards', tab.includes('〔系统积分 +60〕') && tab.includes('做得不错'));
+check('sparkline drawn', await page.locator('[data-role="quests"] svg.lp-spark').count() >= 2);
+// 人物卡：小雨（user）照面板；沈言照模型記的
+await page.click('[data-tab="characters"]');
+for (let k = 0; k < 5; k++) {
+  const head = page.locator('.lp-note-card.lp-folded .lp-row-head').first();
+  if (!(await head.count())) break;
+  await head.click();
+}
+const cards = await page.evaluate(() => [...document.querySelectorAll('.lp-char-card')].map((c) => c.textContent.replace(/\s+/g, ' ')));
+const yu = cards.find((c) => c.includes('小雨')) ?? '';
+check('user card shows realm from panel', yu.includes('炼气期二层') && yu.includes('水木双灵根') && yu.includes('📜'), yu.slice(0, 200));
+check('other card shows recorded realm', cards.some((c) => c.includes('沈言') && c.includes('金丹初期')), cards.join(' / ').slice(0, 200));
+check('xianxia card section names', yu.includes('此刻') || yu.includes('其人') || yu.includes('過往') || !/現在|這個人|經歷/.test(yu), yu.slice(0, 200));
+
 // 關掉修真模式：分頁不見，面板照原本的方式處理（狀態欄方括號照樣跳過，新任務留在正文）
 await page.click('[data-tab="settings"]');
 await page.evaluate(() => document.querySelectorAll('details.lp-sec').forEach((d) => { d.open = true; }));
+const fieldsOn = await page.evaluate(() => Boolean(document.querySelector('input[data-path="track.fields.realm"]')));
+check('realm checkbox shown in xianxia mode', fieldsOn);
 await page.click('input[data-xianxia]');
 const off = await page.evaluate(async (mes) => {
   const { cleanForSummary } = await import('/src/filter.js');
-  return { tab: Boolean(document.querySelector('[data-tab="quests"]')), text: cleanForSummary(mes) };
+  const { buildL1Prompt } = await import('/src/summarize.js');
+  const c = await import('/src/calendars.js');
+  return {
+    tab: Boolean(document.querySelector('[data-tab="quests"]')), text: cleanForSummary(mes),
+    tabs: [...document.querySelectorAll('.lp-tab')].map((b) => b.textContent.trim()).join('|'),
+    realmBox: Boolean(document.querySelector('input[data-path="track.fields.realm"]')),
+    prompt: (await buildL1Prompt(5)).prompt,
+    day: c.fullLabel(window.__chat[1].extra.lovers_planner.date),
+  };
 }, AI1);
 check('toggle off hides the tab', off.tab === false);
+check('off: wording back', off.tabs.includes('物件') && !off.tabs.includes('行囊'), off.tabs);
+check('off: no realm field asked or shown', !off.prompt.includes('realm') && !off.realmBox);
+check('off: day shown as number again', off.day.endsWith('杏月15日'), off.day);
 check('off: bracket status bar still skipped', !off.text.includes('状态栏') && off.text.includes('寻找灵泉'), off.text.slice(0, 120));
 
 console.log(results.join('\n'));

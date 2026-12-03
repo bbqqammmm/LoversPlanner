@@ -27,6 +27,9 @@ const TEXT = {
             name: 'name：一個主要的名字',
             alias: 'alias：別稱、暱稱、別人怎麼稱呼他',
             identity: 'identity：身份、職業',
+            realm: 'realm：境界、修為（例如「築基中期」），突破或跌落了就更新',
+            root: 'root：靈根、體質（例如「水木雙靈根」「純陽之體」）',
+            sect: 'sect：宗門、門派和在裡面的名分（例如「青雲宗・內門弟子」），散修就寫散修',
             age: 'age：年齡',
             birthday: 'birthday：生日',
             relUser: 'relUser：和 {user} 的關係（{user} 本人那條不用寫）',
@@ -90,6 +93,9 @@ const TEXT = {
             name: 'name：一个主要的名字',
             alias: 'alias：别称、昵称、别人怎么称呼他',
             identity: 'identity：身份、职业',
+            realm: 'realm：境界、修为（例如「筑基中期」），突破或跌落了就更新',
+            root: 'root：灵根、体质（例如「水木双灵根」「纯阳之体」）',
+            sect: 'sect：宗门、门派和在里面的名分（例如「青云宗・内门弟子」），散修就写散修',
             age: 'age：年龄',
             birthday: 'birthday：生日',
             relUser: 'relUser：和 {user} 的关系（{user} 本人那条不用写）',
@@ -153,6 +159,9 @@ const TEXT = {
             name: 'name: one main name',
             alias: 'alias: other names, nicknames, what others call them',
             identity: 'identity: role, occupation',
+            realm: 'realm: cultivation realm / stage (e.g. "Foundation Establishment, middle stage"); update on a breakthrough or a fall',
+            root: 'root: spiritual root or physique (e.g. "water-wood dual root")',
+            sect: 'sect: sect or school and their standing in it (e.g. "Azure Cloud Sect, inner disciple"); "rogue cultivator" if none',
             age: 'age',
             birthday: 'birthday',
             relUser: 'relUser: relationship to {user} (leave empty on {user}\'s own entry)',
@@ -335,7 +344,7 @@ function sideParts(T, vars) {
     const lines = ['{', '  "summary": "…"' + (keep || types.length ? ',' : '')];
     if (keep) lines.push('  "keepsakes": [{ "title": "…", "content": "…" }]' + (types.length ? ',' : ''));
     if (types.length) {
-        const ex = types.map((type) => `    { "op": "add", "type": "${type}", "data": { ${NOTE_FIELDS[type].filter((f) => f !== 'due').map((f) => `"${f}": "…"`).join(', ')} } }`);
+        const ex = types.map((type) => `    { "op": "add", "type": "${type}", "data": { ${(type === 'character' ? charFields() : NOTE_FIELDS[type] ?? []).filter((f) => f !== 'due').map((f) => `"${f}": "…"`).join(', ')} } }`);
         lines.push('  "ops": [', ex.join(',\n'), '  ]');
     }
     lines.push('}');

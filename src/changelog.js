@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.78',
+        new: {
+            'zh-TW': ['🏮 任務分頁：已結算的照主線、支線、宗門差事分組，點標題開合（收著時看得到最近幾個）。', '📜 面板和 📈 數值走勢：任務分頁最上面是最新的面板（氣血、靈力這種有小長條）；氣血、靈力、靈石、名聲…有變就記，畫成小走勢線，點開看每一次變了多少；境界突破這類文字的變化也列出來。', '👤 人物多了境界、靈根、宗門／名分（修真模式才有），蓋成人物卡上的小印章；你自己的直接照面板（標 📜）。', '🦆 修真模式的說法：物件→行囊、行事曆→黃曆、回憶錄→前塵、日記→手札、時間→時辰；日子寫「桃月初二」。'],
+            'zh-CN': ['🏮 任务分页：已结算的照主线、支线、宗门差事分组，点标题开合（收着时看得到最近几个）。', '📜 面板和 📈 数值走势：任务分页最上面是最新的面板（气血、灵力这种有小长条）；气血、灵力、灵石、名声…有变就记，画成小走势线，点开看每一次变了多少；境界突破这类文字的变化也列出来。', '👤 人物多了境界、灵根、宗门／名分（修真模式才有），盖成人物卡上的小印章；你自己的直接照面板（标 📜）。', '🦆 修真模式的说法：物件→行囊、行事历→黄历、回忆录→前尘、日记→手札、时间→时辰；日子写「桃月初二」。'],
+            en: ['🏮 Quests tab: settled quests are grouped by main / side / sect duty, folding like the summary tab (recent ones show while folded).', '📜 Panel and 📈 stats: the latest panel sits at the top (HP and qi get little bars); numbers like HP, qi, spirit stones and reputation are recorded whenever they change, drawn as a sparkline, with each change listed; text changes such as a realm breakthrough are listed too.', '👤 Characters get realm, spiritual root and sect / standing (xianxia mode only) as stamps on the card; yours come straight from the panel (marked 📜).', '🦆 Xianxia wording in Chinese: pack, almanac, past, journal, double-hour; days written as 初二.'],
+        },
+    },
+    {
         v: '0.13.77',
         new: {
             'zh-TW': ['🏮 修真模式（設定 › 行事曆，跟著角色卡）：日期、時辰、地點直接讀回覆裡的狀態欄，不再讓模型猜錯；時間用十二時辰記。屬性面板、新任務、任務結算、成就不送去摘要，另外記在新的「任務」分頁（進行中的任務和還剩幾天、結算的評價和獎勵、成就），只給你看，不會送給角色。', '📅 年份讀得懂「三七二一年」「三千七百二十一年」這種寫法；自訂曆法的「年份怎麼寫」可以用 {Y} 寫成中文數字（例如「天衍曆{Y}年」）。'],

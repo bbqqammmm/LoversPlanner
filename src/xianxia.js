@@ -408,6 +408,16 @@ export function statsBook() {
     return { profile, profileAt, stats, changes };
 }
 
+/**
+ * 面板的值放上人物卡的印章前先縮短（v0.13.79，使用者的卡：「《水（天灵根）｜极品灵根修炼 ×2；契合…》」整段蓋在卡上太長）：
+ * 《名稱｜說明》只留名稱，剩下的《》拿掉，分號後面的說明不要，最多 30 字。完整的在任務分頁的面板裡看得到。
+ */
+export function cardValue(value) {
+    let v = String(value ?? '').replace(/《([^》｜|]*)[｜|][^》]*》/g, '$1').replace(/[《》]/g, '');
+    v = v.split(/[；;]/)[0].replace(/\s+/g, ' ').trim();
+    return [...v].length > 30 ? `${[...v].slice(0, 30).join('')}…` : v;
+}
+
 /** 面板裡對得上人物卡欄位的：境界→realm、靈根→root、宗門→sect（{{user}} 的人物卡用）。 */
 const CARD_KEYS = { realm: /^(?:境界|修为|修為)$/, root: /^(?:灵根|靈根|体质|體質)$/, sect: /^(?:宗门|宗門|门派|門派|职务|職務|名分)$/ };
 export function panelCardFields() {
@@ -415,7 +425,7 @@ export function panelCardFields() {
     const out = {};
     for (const [f, re] of Object.entries(CARD_KEYS)) {
         const hit = profile.find(([k]) => re.test(k));
-        if (hit) out[f] = hit[1];
+        if (hit) out[f] = cardValue(hit[1]);
     }
     return Object.keys(out).length ? { fields: out, at: profileAt } : null;
 }

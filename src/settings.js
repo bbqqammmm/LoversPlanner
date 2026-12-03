@@ -79,6 +79,8 @@ export const DEFAULTS = Object.freeze({
         predict: false,
         ovulation: false,
     },
+    // 📅 曆法模板（v0.13.80）：使用者自己存的 [{id, name, style:{type, era, months, monthDays, yearLabel}, xianxia}]，套到哪張卡都行。
+    calendarTemplates: [],
     // 回憶錄：auto＝摘要時讓模型挑值得珍藏的時刻；recall＝偶爾讓角色想起。
     // everyN：平均每幾回想起一次（隨機）；count：一次最多幾條；minAge：至少多少個 AI 樓層以前的才算回憶；
     // cooldown：提過的回憶，過幾個 AI 樓層才會再被挑到。

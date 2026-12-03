@@ -1920,3 +1920,10 @@ html.lp-techo-cloud.lp-theme-techo-blocks .lp-sum {
 .lp-quest-item + .lp-quest-item { border-top: 1px dashed var(--lp-border); padding-top: 6px; }
 .lp-quest-item { display: flex; flex-direction: column; gap: 4px; }
 .lp-spark { color: var(--lp-accent); flex: none; vertical-align: middle; }
+
+/* 📅 曆法模板（v0.13.80） */
+.lp-cal-tpl { margin-bottom: 0.6em; padding-bottom: 0.6em; border-bottom: 1px dashed var(--SmartThemeBorderColor, #8884); }
+.lp-cal-tpl .lp-row { align-items: center; gap: 0.4em; }
+.lp-cal-tpl .lp-row .text_pole { min-width: 0; flex: 1 1 8em; margin: 0; }
+.lp-cal-tpl-del { background: none; border: 0; padding: 0 0 0 0.2em; color: inherit; opacity: 0.6; cursor: pointer; font-size: 0.9em; }
+.lp-cal-tpl-del:hover, .lp-cal-tpl-del:focus-visible { opacity: 1; }

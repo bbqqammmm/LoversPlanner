@@ -11,7 +11,7 @@ const errors = [];
 const check = (name, ok, extra = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`);
 
 const bar = (date, md, time, place, stone = 30) => `[状态栏]青岚历${date}年｜${md}｜春｜${time}｜${place}｜⏳2 日后花朝｜门规｜灵石 ${stone}[/状态栏]`;
-const panel = (tasks, realm = '炼气期一层', hp = '120/120') => `[女修日常]\n身世：散修\n宗门：青云宗·外门弟子\n境界：${realm}\n灵根：水木双灵根\n气血：${hp}\n${tasks}\n情缘：沈言\n[/女修日常]`;
+const panel = (tasks, realm = '炼气期一层', hp = '120/120') => `[女修日常]\n身世：散修\n宗门：青云宗·外门弟子\n境界：${realm}\n灵根：《水木双灵根｜修炼 ×2；契合水属性功法》\n气血：${hp}\n${tasks}\n情缘：沈言\n[/女修日常]`;
 const AI1 = `${bar('二〇一七', '杏月十五', '申时三刻', '海城外·听潮亭')}
 <content>
 沈言抬眼看她，把伞递过去。[系统]叮——[/系统]

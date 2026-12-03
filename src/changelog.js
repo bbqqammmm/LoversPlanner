@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.80',
+        new: {
+            'zh-TW': ['📅 曆法模板（設定 › 行事曆最上面）：一張卡的曆法和修真模式設好後，取個名字存成模板；換別的卡、或同一張卡出了新版本，選一下就套上，不用再打一次年份、月份。另外內建一套「仙俠・月份別稱」（端月、杏月…臘月，每月 30 天）。'],
+            'zh-CN': ['📅 历法模板（设置 › 行事历最上面）：一张卡的历法和修真模式设好后，取个名字存成模板；换别的卡、或同一张卡出了新版本，选一下就套上，不用再打一次年份、月份。另外内置一套「仙侠・月份别称」（端月、杏月…腊月，每月 30 天）。'],
+            en: ['📅 Calendar templates (Settings › Calendar, at the top): once a character’s calendar and xianxia mode are set, save them under a name; on another card, or a new version of the same card, pick the template to apply it. A built-in “Xianxia · named months” template (12 months of 30 days) is included.'],
+        },
+    },
+    {
         v: '0.13.79',
         fix: {
             'zh-TW': ['📜 你的人物卡上，從面板讀的靈根、名分只留名稱（「《水（天靈根）｜極品靈根修煉 ×2；…》」→「水（天靈根）」），不再整段說明蓋在卡上；完整的在任務分頁的面板裡。'],

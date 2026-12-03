@@ -59,6 +59,7 @@ import {
     annivText, calendarHasWeeks, cellText, dateInput, dayLabel, monthKey, nextAnniversary, normMonthDay, oldCalendarFloors, plainDay, shortDay, tinyDay,
 } from '../calendar.js';
 import { calStyle, maxDayOf, monthOptions, setCalStyle, STYLES as CAL_STYLES } from '../calendars.js';
+import { applyCalTemplate, calTemplates, currentCalTemplate, deleteCalTemplate, saveCalTemplate } from '../caltemplates.js';
 import { kindRank, panelCardFields, questBook, readNumber as readNumberValue, setXianxia, statsBook, xianxiaOn } from '../xianxia.js';
 import {
     addNoteManual, changeQuantity, closedNotes, completeNoteManual, deleteNoteManual, getNotes, invalidateNotes, NOTE_FIELDS, NOTE_TYPES,
@@ -2313,6 +2314,30 @@ function noteTrace(note) {
     return `<div class="lp-note-trace">${parts.join(' · ')}</div>`;
 }
 
+/** 📅 曆法模板（v0.13.80）：存一次，換卡、換新版本的卡都能一鍵套用（曆法＋修真模式）。 */
+function calTemplateSettings() {
+    const list = calTemplates();
+    const cur = currentCalTemplate();
+    const hasCard = Boolean(characterKey());
+    const mine = list.filter((x) => !x.builtin);
+    const opts = list.map((x) => `<option value="${esc(x.id)}"${cur?.id === x.id ? ' selected' : ''}>${esc(x.builtin ? x.name : `⭐ ${x.name}`)}</option>`).join('');
+    return `
+      <div class="lp-cal-tpl">
+        <label class="lp-field"><span class="lp-label">${esc(t('set.cal.tpl'))}</span>
+          <select class="text_pole lp-select" data-cal-template${hasCard ? '' : ' disabled'}>
+            <option value=""${cur ? '' : ' selected'}>${esc(t('set.cal.tpl.pick'))}</option>${opts}</select></label>
+        ${cur ? `<div class="lp-note">${esc(t('set.cal.tpl.now', { name: cur.name }))}</div>` : ''}
+        ${hasCard ? '' : `<div class="lp-note">${esc(t('set.cal.tpl.noCard'))}</div>`}
+        <div class="lp-row">
+          <input type="text" class="text_pole lp-grow" data-role="cal-tpl-name" maxlength="40" placeholder="${esc(t('set.cal.tpl.name.ph'))}" aria-label="${esc(t('set.cal.tpl.name.ph'))}">
+          <button type="button" class="menu_button lp-btn lp-mini" data-action="cal-tpl-save"${hasCard ? '' : ' disabled'}>${esc(t('set.cal.tpl.save'))}</button>
+        </div>
+        ${mine.length ? `<div class="lp-track-group"><span class="lp-label">${esc(t('set.cal.tpl.mine'))}</span>
+          ${mine.map((x) => `<span class="lp-chip">${esc(x.name)} <button type="button" class="lp-cal-tpl-del" data-action="cal-tpl-del" data-id="${esc(x.id)}" title="${esc(t('set.cal.tpl.del', { name: x.name }))}" aria-label="${esc(t('set.cal.tpl.del', { name: x.name }))}">✕</button></span>`).join('')}</div>` : ''}
+        <div class="lp-note">${esc(t('set.cal.tpl.note'))}</div>
+      </div>`;
+}
+
 /** 📅 曆法（v0.13.68，跟著角色卡）：西曆、中式（照真的農曆／每月 30 天）、自訂、只記第幾天。 */
 function calStyleSettings() {
     const st = calStyle();
@@ -3665,6 +3690,7 @@ function renderSettings() {
 
     const c = s.calendar;
     const calendar = `
+      ${calTemplateSettings()}
       <label class="lp-check"><input type="checkbox" data-xianxia${xianxiaOn() ? ' checked' : ''}><span>${esc(t('set.xianxia'))}</span></label>
       <div class="lp-note">${esc(t('set.xianxia.note'))}</div>
       ${checkbox('calendar.enabled', t('set.cal.enabled'), true)}
@@ -4838,6 +4864,22 @@ function onClick(e) {
             render();
             return;
         }
+        case 'cal-tpl-save': {
+            const input = panel.querySelector('[data-role="cal-tpl-name"]');
+            const tpl = saveCalTemplate(input?.value);
+            if (!tpl) {
+                toast(t('set.cal.tpl.needName'), 'warning');
+                input?.focus();
+                return;
+            }
+            toast(t('set.cal.tpl.saved', { name: tpl.name }), 'success');
+            render();
+            return;
+        }
+        case 'cal-tpl-del':
+            deleteCalTemplate(btn.dataset.id);
+            render();
+            return;
         case 'cal-today':
             view.cal.month = null;
             view.cal.selected = buildCalendar().today;
@@ -5363,6 +5405,16 @@ function onChange(e) {
     // 🏮 修真模式（跟著角色卡）
     if (el.dataset && 'xianxia' in el.dataset) {
         setXianxia(el.checked);
+        render();
+        return;
+    }
+    // 📅 曆法模板：選了就套用到這張卡
+    if (el.dataset && 'calTemplate' in el.dataset) {
+        const tpl = calTemplates().find((x) => x.id === el.value);
+        if (tpl && applyCalTemplate(tpl.id)) {
+            invalidateNotes();
+            toast(t('set.cal.tpl.applied', { name: tpl.name }), 'success');
+        }
         render();
         return;
     }

@@ -30,6 +30,7 @@ node tests/intimacy.test.mjs
 node tests/theme.test.mjs /tmp/shots
 node tests/embedretry.test.mjs
 node tests/xianxia.test.mjs
+node tests/caltemplates.test.mjs
 ```
 
 - `skeleton.test.mjs`：骨架（入口、分頁、設定、三語、手機版）

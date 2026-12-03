@@ -1908,3 +1908,7 @@ html.lp-techo-cloud.lp-theme-techo-blocks .lp-sum {
 .lp-guest-field .lp-guest-label { flex: 0 0 6em; width: 6em; min-width: 0; }
 .lp-guest-field .lp-grow { flex: 1 1 auto; min-width: 0; }
 .lp-guest-stays { margin: 4px 0 0; padding-left: 1.2em; }
+
+/* 🏮 任務分頁（修真模式） */
+.lp-quest-head { display: block; margin: 12px 0 4px; }
+[data-role="quests"] .lp-floor-row.lp-unfolded .lp-floor-main { padding-left: 0; }

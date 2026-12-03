@@ -9,6 +9,19 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.77',
+        new: {
+            'zh-TW': ['🏮 修真模式（設定 › 行事曆，跟著角色卡）：日期、時辰、地點直接讀回覆裡的狀態欄，不再讓模型猜錯；時間用十二時辰記。屬性面板、新任務、任務結算、成就不送去摘要，另外記在新的「任務」分頁（進行中的任務和還剩幾天、結算的評價和獎勵、成就），只給你看，不會送給角色。', '📅 年份讀得懂「三七二一年」「三千七百二十一年」這種寫法；自訂曆法的「年份怎麼寫」可以用 {Y} 寫成中文數字（例如「天衍曆{Y}年」）。'],
+            'zh-CN': ['🏮 修真模式（设置 › 行事历，跟着角色卡）：日期、时辰、地点直接读回复里的状态栏，不再让模型猜错；时间用十二时辰记。属性面板、新任务、任务结算、成就不发去摘要，另外记在新的「任务」分页（进行中的任务和还剩几天、结算的评价和奖励、成就），只给你看，不会发给角色。', '📅 年份读得懂「三七二一年」「三千七百二十一年」这种写法；自定义历法的「年份怎么写」可以用 {Y} 写成中文数字（例如「天衍历{Y}年」）。'],
+            en: ['🏮 Xianxia mode (Settings › Calendar, per character card): date, double-hour and place are read straight from the status bar in each reply instead of being guessed; time is kept in the twelve double-hours. Stat panels, new quests, quest results and achievements stay out of summaries and go to a new Quests tab (quests in progress with days left, results with ratings and rewards, achievements) just for you, never sent to the character.', '📅 Years written digit by digit in Chinese (三七二一年) or with 千/百 are now understood; a custom calendar\'s year format can use {Y} for Chinese digits.'],
+        },
+        fix: {
+            'zh-TW': ['🧹 用方括號寫的狀態欄（[狀態欄]…[/狀態欄]）也會照「跳過狀態欄」不送去摘要。'],
+            'zh-CN': ['🧹 用方括号写的状态栏（[状态栏]…[/状态栏]）也会照「跳过状态栏」不发去摘要。'],
+            en: ['🧹 Status bars written with square brackets ([status]…[/status]) are now skipped from summaries too, like the angle-bracket ones.'],
+        },
+    },
+    {
         v: '0.13.76',
         fix: {
             'zh-TW': ['📶 向量偶爾連不上（手機切 App、訊號抖一下、對方太擠）時，會等一下自動再試一次，還是不行才這一回改用關鍵詞，不會一抖就看到「向量出錯」。'],

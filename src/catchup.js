@@ -25,6 +25,7 @@ import { refreshDigestMeta, saveChapter, setCoarseRedo, structure } from './comp
 import { estimateTokens } from './hide.js';
 import { cleanForSummary, extractRef, extractTheater, scanTags, sideStoryVerdict, storyBesideTheater, tagMode } from './filter.js';
 import { calendarOn, cleanEvents, normDate, readDate } from './calendar.js';
+import { statusScene, xianxiaOn } from './xianxia.js';
 import { cleanKeepsakes, memoriesOn } from './memories.js';
 
 /** 每次呼叫除了原文之外，提示詞本身（規則、記事清單）大約多少 token。 */
@@ -420,11 +421,14 @@ export async function runCoarse(indices, existing = null) {
         const time = lastPart(parsed.time);
         const location = lastPart(parsed.location);
         for (const i of indices) {
+            // 🏮 修真模式：每一層照自己的狀態欄
+            const bar = xianxiaOn() ? statusScene(getChat()[i]?.mes ?? '') : null;
             setEntry(i, {
-                v: 2, status: 'ok', coarse: true, time, location, characters: parsed.characters,
+                v: 2, status: 'ok', coarse: true, time: bar?.time || time, location: bar?.location || location, characters: parsed.characters,
                 summary: '', ops: i === last ? ops : [], hash: floorSource(i).hash, at,
                 // 行事曆：這一段的日期和事件記在最後一層（前面幾層延續上一個日期）。
-                ...(calendarOn() && i === last ? { date: readDate(parsed.date), events: cleanEvents(parsed.events) } : {}),
+                ...(calendarOn() && i === last ? { date: bar?.date || readDate(parsed.date), events: cleanEvents(parsed.events) } : {}),
+                ...(calendarOn() && i !== last && bar?.date ? { date: bar.date } : {}),
                 ...(memoriesOn() && getSettings().memories?.auto && i === last ? { keepsakes: cleanKeepsakes(parsed.keepsakes) } : {}),
             });
         }

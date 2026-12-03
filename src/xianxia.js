@@ -7,15 +7,15 @@
 //   3. 任務和成就另外記在「任務」分頁，只給人看，不送給模型（使用者：「只記下不發給模型」）。
 // 任務簿不另外存：每次從聊天裡的回覆讀出來，重新生成、swipe、刪掉樓層都自動跟著變。
 
-import { getSettings, saveSettings } from './settings.js';
+import { getSettings, saveSettings, xianxiaCard } from './settings.js';
+import { setOverlay } from './i18n.js';
 import { characterKey } from './scope.js';
 import { aiIndices, getChat, getEntry } from './chat.js';
 import { addDays, calendarOn, daysBetween, entryDate, readDate } from './calendar.js';
 
 /** 這張卡有沒有開修真模式。 */
 export function xianxiaOn() {
-    const key = characterKey();
-    return Boolean(key && getSettings().characters?.[key]?.xianxia);
+    return xianxiaCard();
 }
 
 export function setXianxia(on) {
@@ -305,3 +305,142 @@ function deadline(task, today) {
     const due = addDays(task.date, Math.ceil(lim.days));
     return { due, left: today ? daysBetween(today, due) : null };
 }
+
+// ===== 🐣 面板和數值紀錄（v0.13.78）=====
+// 面板（[女修日常]）裡任務以外的「某某：…」是她現在的樣子（境界、靈根、氣血 120/120…）；
+// 狀態欄裡「靈石 30」「名聲：12」這種也算數值。每一層讀一次，有變才記，畫成走勢、列出變化。
+
+const NUM_RE = /^([-+]?\d[\d,]*(?:\.\d+)?)\s*(?:\/\s*(\d[\d,]*(?:\.\d+)?))?\s*(.*)$/;
+const BAR_STAT = /^([\p{Script=Han}A-Za-z]{1,6})\s*[：:]?\s*([-+]?\d[\d,]*(?:\.\d+)?)(?:\s*\/\s*(\d[\d,]*(?:\.\d+)?))?\s*$/u;
+
+const toNum = (s) => Number(String(s).replace(/,/g, ''));
+
+/** 面板裡任務以外的欄位：[[名稱, 值]]（照面板的順序）。 */
+export function panelFields(text) {
+    const out = [];
+    let inTask = false;
+    for (const raw of String(text ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').split('\n')) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (HEAD_RE.test(line)) { inTask = true; continue; }
+        if (inTask && FIELD_RE.test(line)) continue;
+        const pair = line.replace(/^[^\p{L}\p{N}]+/u, '').match(/^([^:：]{1,8})\s*[:：]\s*(.+)$/);
+        if (!pair) continue;
+        inTask = false;
+        out.push([pair[1].trim(), pair[2].trim()]);
+    }
+    return out;
+}
+
+/** 「120/120」「48 / 120」「30」→ { n, max }；不是數字開頭的回傳 null。 */
+export function readNumber(value) {
+    const m = String(value ?? '').trim().match(NUM_RE);
+    if (!m) return null;
+    // 後面還有一大串字的（「3 件法器：…」）不算數值
+    if (m[3] && m[3].length > 4) return null;
+    return { n: toNum(m[1]), ...(m[2] ? { max: toNum(m[2]) } : {}) };
+}
+
+/** 一層的面板欄位、狀態欄裡的數值：{ panel: Map | null, bar: Map }。 */
+function floorProfile(mes) {
+    let panel = null;
+    const bar = new Map();
+    for (const b of blocksIn(mes)) {
+        if (isStatusName(b.name)) {
+            for (const seg of b.body.split(/[｜|\n]/).map((x) => x.trim())) {
+                const m = seg.match(BAR_STAT);
+                if (m && !/年|月|日|时|時/.test(m[1])) bar.set(m[1], m[3] ? `${m[2]}/${m[3]}` : m[2]);
+            }
+        } else if (isPanelName(b.name) && !NEW_TASK_RE.test(b.name) && !RESULT_RE.test(b.name)) {
+            const fields = panelFields(b.body);
+            if (fields.length) panel = new Map([...(panel ?? []), ...fields]);
+        }
+    }
+    return { panel, bar };
+}
+
+/**
+ * 整個聊天的面板和數值：
+ *   profile：最新一層的面板欄位 [[名稱, 值]]，profileAt：哪一層
+ *   stats：數值 [{ key, points: [{ index, when, n, max }]（有變才記）, n, max, delta（和第一次比） }]
+ *   changes：文字欄位的變化 [{ key, steps: [{ index, when, value }] }]（變過的才列，例如境界突破）
+ */
+export function statsBook() {
+    const chat = getChat();
+    let profile = [];
+    let profileAt = null;
+    let lastPanel = new Map();
+    const lastBar = new Map();
+    const nums = new Map();
+    const texts = new Map();
+    for (const i of aiIndices()) {
+        const mes = chat[i]?.mes ?? '';
+        if (!/[\[<]/.test(mes)) continue;
+        const { panel, bar: barMap } = floorProfile(mes);
+        if (!panel && !barMap.size) continue;
+        const bar = readStatusBar(mes);
+        const at = { index: i, when: bar ? [bar.dateText, bar.time].filter(Boolean).join(' ') : '' };
+        // 面板：沒有面板的那一層沿用上一個；狀態欄的數值一直更新
+        if (panel) lastPanel = panel;
+        for (const [k, v] of barMap) lastBar.set(k, v);
+        profile = [...lastPanel.entries(), ...[...lastBar.entries()].filter(([k]) => !lastPanel.has(k))];
+        profileAt = at;
+        const map = new Map([...(panel ?? []), ...barMap]);
+        for (const [key, value] of map) {
+            const num = readNumber(value);
+            if (num) {
+                const list = nums.get(key) ?? [];
+                const last = list[list.length - 1];
+                if (!last || last.n !== num.n || last.max !== num.max) list.push({ ...at, ...num });
+                nums.set(key, list);
+            } else {
+                const list = texts.get(key) ?? [];
+                if (list[list.length - 1]?.value !== value) list.push({ ...at, value });
+                texts.set(key, list);
+            }
+        }
+    }
+    const stats = [...nums.entries()].map(([key, points]) => {
+        const last = points[points.length - 1];
+        return { key, points, n: last.n, max: last.max, delta: last.n - points[0].n };
+    });
+    const changes = [...texts.entries()].filter(([, steps]) => steps.length > 1).map(([key, steps]) => ({ key, steps }));
+    return { profile, profileAt, stats, changes };
+}
+
+/** 面板裡對得上人物卡欄位的：境界→realm、靈根→root、宗門→sect（{{user}} 的人物卡用）。 */
+const CARD_KEYS = { realm: /^(?:境界|修为|修為)$/, root: /^(?:灵根|靈根|体质|體質)$/, sect: /^(?:宗门|宗門|门派|門派|职务|職務|名分)$/ };
+export function panelCardFields() {
+    const { profile, profileAt } = statsBook();
+    const out = {};
+    for (const [f, re] of Object.entries(CARD_KEYS)) {
+        const hit = profile.find(([k]) => re.test(k));
+        if (hit) out[f] = hit[1];
+    }
+    return Object.keys(out).length ? { fields: out, at: profileAt } : null;
+}
+
+/** 任務種類的排序：主線、支線、宗門差事…其他。 */
+export const KIND_ORDER = ['主线', '支线', '宗门差事', '宗门任务', '师门任务', '日常', '奇遇', '悬赏', '隐藏任务'];
+export function kindRank(kind) {
+    const i = KIND_ORDER.indexOf(kind);
+    return i === -1 ? KIND_ORDER.length : i;
+}
+
+// ===== 🦆 修真的說法（v0.13.78）：只換畫面上的字，送給模型的提示詞不變 =====
+const WORDS = {
+    'zh-TW': {
+        'tab.items': '行囊', 'tab.notes': '黃曆／約定', 'tab.memories': '前塵', 'tab.diary': '手札',
+        'track.time': '時辰', 'cal.todayIs': '故事裡的今日：{date}',
+        'char.sec.now': '此刻', 'char.sec.person': '其人', 'char.sec.history': '過往', 'field.character.identity': '身份',
+    },
+    'zh-CN': {
+        'tab.items': '行囊', 'tab.notes': '黄历／约定', 'tab.memories': '前尘', 'tab.diary': '手札',
+        'track.time': '时辰', 'cal.todayIs': '故事里的今日：{date}',
+        'char.sec.now': '此刻', 'char.sec.person': '其人', 'char.sec.history': '过往', 'field.character.identity': '身份',
+    },
+};
+setOverlay((locale, key) => {
+    const word = WORDS[locale]?.[key];
+    return word !== undefined && xianxiaCard() ? word : undefined;
+});

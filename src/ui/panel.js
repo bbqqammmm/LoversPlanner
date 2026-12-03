@@ -2,7 +2,7 @@
 // 第一版只有設定頁是完整的，其他分頁先放「製作中」的說明。
 
 import { ctx, escapeHtml as esc, hasCharacterChat, isGroupChat, isTauriTavern, LOG_PREFIX, toast } from '../util.js';
-import { CHARACTER_FIELDS, getPath, getSettings, isTracked, saveSettings, setPath } from '../settings.js';
+import { cardCharFields, getPath, getSettings, isTracked, saveSettings, setPath } from '../settings.js';
 import { currentLocale, detectHostLocale, LOCALE_NAMES, LOCALES, t } from '../i18n.js';
 import { getTemplate, isTemplateModified, resetTemplate, setTemplate, TEMPLATE_KEYS, TEMPLATE_VARS } from '../prompts.js';
 import { listModels, normalizeBaseUrl, testConnection } from '../api/custom.js';
@@ -59,7 +59,7 @@ import {
     annivText, calendarHasWeeks, cellText, dateInput, dayLabel, monthKey, nextAnniversary, normMonthDay, oldCalendarFloors, plainDay, shortDay, tinyDay,
 } from '../calendar.js';
 import { calStyle, maxDayOf, monthOptions, setCalStyle, STYLES as CAL_STYLES } from '../calendars.js';
-import { questBook, setXianxia, xianxiaOn } from '../xianxia.js';
+import { kindRank, panelCardFields, questBook, readNumber as readNumberValue, setXianxia, statsBook, xianxiaOn } from '../xianxia.js';
 import {
     addNoteManual, changeQuantity, closedNotes, completeNoteManual, deleteNoteManual, getNotes, invalidateNotes, NOTE_FIELDS, NOTE_TYPES,
     DATE_FIELDS, displayTitle, fieldLabel, fieldsOf, keyField, leadRoles, noteTitle, notesWithoutTitle, NUMBER_FIELDS, setRoleManual,
@@ -2449,7 +2449,8 @@ function noteSub(note) {
 // 名片＋手帳頁混搭：頭像、別稱、身份／年齡／生日蓋成小印章、關係變成標籤、「現在」用醒目的框、
 // 喜歡／不喜歡是 ♡／✕ 小標籤、重要經歷排成時間軸、備註是小便條。顏色全用主題的變數（跟隨酒館主題或手帳主題）。
 
-const CHAR_STAMPS = ['identity', 'age', 'birthday'];
+// realm／root／sect：🏮 修真模式的境界、靈根、宗門（v0.13.78）
+const CHAR_STAMPS = ['identity', 'realm', 'root', 'sect', 'age', 'birthday'];
 const CHAR_RELS = ['relUser', 'relChar', 'relation'];
 const CHAR_NOW = ['status', 'outfit'];
 const CHAR_PERSON = ['appearance', 'personality', 'habits'];
@@ -2523,10 +2524,14 @@ function splitList(text, arrows = false) {
 
 /** 人物卡點開後的內容（取代一行一行的欄位）。 */
 function characterBody(note, query, role = null) {
-    const d = note.data ?? {};
-    const shown = new Set(fieldsOf(note).filter((f) => d[f] !== undefined && d[f] !== ''));
+    // 🏮 修真模式：{{user}} 的境界、靈根、宗門照最新的面板（面板不送去摘要，模型寫不到）
+    const panel = role === 'user' && xianxiaOn() ? panelCardFields() : null;
+    const fromPanel = new Set(Object.keys(panel?.fields ?? {}));
+    const d = { ...(note.data ?? {}), ...(panel?.fields ?? {}) };
+    const shown = new Set([...fieldsOf(note), ...fromPanel].filter((f) => d[f] !== undefined && d[f] !== ''));
     const has = (f) => shown.has(f);
-    const tag = (f) => (note.cardFields?.includes(f) ? ` <span class="lp-kind-tag lp-card-tag" title="${esc(t('notes.cardTag.hint'))}">${esc(t('notes.cardTag'))}</span>` : '');
+    const tag = (f) => (fromPanel.has(f) ? ` <span class="lp-kind-tag lp-card-tag" title="${esc(t('char.fromPanel.hint'))}">📜</span>`
+        : note.cardFields?.includes(f) ? ` <span class="lp-kind-tag lp-card-tag" title="${esc(t('notes.cardTag.hint'))}">${esc(t('notes.cardTag'))}</span>` : '');
     const label = (f) => esc(fieldLabel(note.type, f));
     const row = (f) => `<div class="lp-note-line lp-char-row"><span class="lp-label">${label(f)}</span>${tag(f)} <span class="lp-char-val">${hl(d[f], query)}</span></div>`;
     const sec = (key, inner) => (inner ? `<div class="lp-char-sec"><div class="lp-char-sec-title">${esc(t(key))}</div>${inner}</div>` : '');
@@ -3182,40 +3187,112 @@ function questWhere(x) {
     return `<span class="lp-note">${esc(t('quest.floor', { n: x.index }))}${x.when ? ` · ${esc(x.when)}` : ''}</span>`;
 }
 
+/** 可以摺起來的一組（和摘要分頁一樣點標題開合）。 */
+function questGroup(key, title, badge, preview, inner) {
+    const open = isExpanded(key);
+    return `
+      <div class="lp-floor-row ${open ? 'lp-unfolded' : 'lp-folded'} lp-quest-group" data-fold-key="${esc(key)}">
+        <button type="button" class="lp-row-head" data-action="fold" data-key="${esc(key)}" aria-expanded="${open}">
+          <span class="lp-sum-chev" aria-hidden="true">${open ? '▾' : '▸'}</span>
+          <span class="lp-note-title">${title}</span>${badge}
+          ${!open && preview ? `<span class="lp-row-preview">${esc(preview)}</span>` : ''}
+        </button>
+        ${open ? `<div class="lp-floor-main">${inner}</div>` : ''}
+      </div>`;
+}
+
+/** 小小的走勢線（數值有變才記一點）。 */
+function sparkline(points) {
+    if (points.length < 2) return '';
+    const W = 72, H = 16;
+    const ns = points.map((p) => p.n);
+    const lo = Math.min(...ns), hi = Math.max(...ns);
+    const xy = ns.map((n, i) => `${((i / (ns.length - 1)) * W).toFixed(1)},${(hi === lo ? H / 2 : H - ((n - lo) / (hi - lo)) * H).toFixed(1)}`).join(' ');
+    return `<svg class="lp-spark" viewBox="-1 -1 ${W + 2} ${H + 2}" width="${W}" height="${H}" aria-hidden="true"><polyline points="${xy}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+function numText(x) {
+    return x.max !== undefined ? `${x.n}/${x.max}` : String(x.n);
+}
+
+function deltaText(d) {
+    if (!d) return '';
+    return d > 0 ? `+${d}` : String(d);
+}
+
+/** 📜 面板：她現在的樣子（最新一層面板的欄位，數值畫成條）。 */
+function questProfile(sb) {
+    if (!sb.profile.length) return '';
+    const rows = sb.profile.map(([k, v]) => {
+        const num = readNumberValue(v);
+        const bar = num?.max ? `<span class="lp-quest-bar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, (num.n / num.max) * 100)).toFixed(0)}%"></span></span>` : '';
+        return `<div class="lp-quest-kv"><span class="lp-label">${esc(k)}</span><span class="lp-char-val">${esc(v)}</span>${bar}</div>`;
+    }).join('');
+    return `<div class="lp-label lp-quest-head">${esc(t('quest.profile'))}</div>
+      <div class="lp-card lp-quest-profile">${rows}${sb.profileAt ? questWhere(sb.profileAt) : ''}</div>`;
+}
+
 function renderQuestsTab() {
     if (!isActive()) return '';
     const book = questBook();
+    const sb = statsBook();
     const due = (x) => {
         if (!x.due) return '';
         const left = x.left === null ? '' : x.left < 0 ? t('quest.overdue', { n: -x.left }) : x.left === 0 ? t('quest.dueToday') : t('quest.left', { n: x.left });
         return `<span class="lp-badge">⏳ ${esc(t('quest.due', { date: shortDay(x.due) }))}${left ? ` · ${esc(left)}` : ''}</span>`;
     };
-    const active = book.active.map((x) => `
-      <div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">
+    const card = (inner) => `<div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">${inner}</div></div>`;
+    const active = [...book.active].sort((a, b) => kindRank(a.kind) - kindRank(b.kind)).map((x) => card(`
         <div class="lp-row"><span class="lp-chip-static">${esc(x.kind)}</span><span class="lp-note-title">${esc(x.title)}</span>${due(x)}</div>
         ${questFields(x.fields)}
-        ${questWhere(x)}
-      </div></div>`).join('');
-    const results = book.results.map((x) => `
-      <div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">
-        <div class="lp-row">${x.kind ? `<span class="lp-chip-static">${esc(x.kind)}</span>` : ''}<span class="lp-note-title">${esc(x.title)}</span>${x.rating ? `<span class="lp-badge">${esc(x.rating)}</span>` : ''}</div>
+        ${questWhere(x)}`)).join('');
+    // 已結算：照主線／支線／宗門…分組，每組可以摺起來（新的在前）
+    const groups = new Map();
+    for (const x of book.results) {
+        const k = x.kind || t('quest.kindOther');
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(x);
+    }
+    const resultRow = (x) => `<div class="lp-quest-item">
+        <div class="lp-row"><span class="lp-note-title">${esc(x.title)}</span>${x.rating ? `<span class="lp-badge">${esc(x.rating)}</span>` : ''}</div>
         ${x.rewards.length ? `<div class="lp-note-line">${x.rewards.map((r) => `〔${esc(r)}〕`).join('')}</div>` : ''}
         ${x.comment ? `<div class="lp-note-line lp-note">${esc(x.comment)}</div>` : ''}
-        ${questWhere(x)}
-      </div></div>`).join('');
-    const achievements = book.achievements.map((x) => `
-      <div class="lp-floor-row lp-unfolded"><div class="lp-floor-main">
+        ${questWhere(x)}</div>`;
+    const results = [...groups.entries()].sort((a, b) => kindRank(a[0]) - kindRank(b[0])).map(([kind, list]) => questGroup(
+        `quest:kind:${kind}`, esc(kind), `<span class="lp-badge">${list.length}</span>`,
+        list.slice(0, 3).map((x) => `${x.title}${x.rating ? `（${x.rating}）` : ''}`).join('、'),
+        list.map(resultRow).join(''),
+    )).join('');
+    const achievements = book.achievements.map((x) => card(`
         <div class="lp-row"><span class="lp-note-title">🏆 ${esc(x.name)}</span></div>
         ${questFields(x.fields)}
-        ${questWhere(x)}
-      </div></div>`).join('');
+        ${questWhere(x)}`)).join('');
+    // 📈 數值：走勢＋每次的變化
+    const stats = sb.stats.map((s) => questGroup(
+        `quest:stat:${s.key}`, esc(s.key),
+        `<span class="lp-badge">${esc(numText(s))}</span>${s.delta ? `<span class="lp-note">${esc(t('quest.sinceStart', { d: deltaText(s.delta) }))}</span>` : ''}${sparkline(s.points)}`,
+        '',
+        [...s.points].reverse().map((p, i, arr) => {
+            const prev = arr[i + 1];
+            return `<div class="lp-note-line">${esc(numText(p))}${prev ? ` <span class="lp-note">（${esc(deltaText(p.n - prev.n) || '±0')}）</span>` : ''} ${questWhere(p)}</div>`;
+        }).join(''),
+    )).join('');
+    // 🪜 文字欄位的變化（境界突破、換了職務…）
+    const changes = sb.changes.map((c) => questGroup(
+        `quest:change:${c.key}`, esc(c.key), `<span class="lp-badge">${esc(c.steps[c.steps.length - 1].value)}</span>`,
+        c.steps.map((x) => x.value).join(' → '),
+        [...c.steps].reverse().map((x) => `<div class="lp-note-line">${esc(x.value)} ${questWhere(x)}</div>`).join(''),
+    )).join('');
     const part = (title, html, empty) => `<div class="lp-label lp-quest-head">${esc(title)}</div>${html ? `<div class="lp-floor-list">${html}</div>` : `<div class="lp-note">${esc(empty)}</div>`}`;
     return `
       <div class="lp-summary" data-role="quests">
         <div class="lp-note">${esc(t('quest.intro'))}</div>
+        ${questProfile(sb)}
         ${part(t('quest.active', { n: book.active.length }), active, t('quest.activeEmpty'))}
         ${part(t('quest.results', { n: book.results.length }), results, t('quest.resultsEmpty'))}
         ${part(t('quest.achievements', { n: book.achievements.length }), achievements, t('quest.achievementsEmpty'))}
+        ${stats ? part(t('quest.stats'), stats, '') : ''}
+        ${changes ? part(t('quest.changes'), changes, '') : ''}
       </div>`;
 }
 
@@ -3582,7 +3659,7 @@ function renderSettings() {
       <div class="lp-note">${esc(t('set.track.desc'))}</div>
       <div class="lp-track-group"><span class="lp-label">${esc(t('set.track.scene'))}</span>${['time', 'location', 'cast'].map(trackItem).join('')}</div>
       <div class="lp-track-group"><span class="lp-label">${esc(t('set.track.notes'))}</span>${['character', 'item', 'promise', 'todo'].map(trackItem).join('')}</div>
-      ${isTracked('character') ? `<div class="lp-track-group" data-role="char-fields"><span class="lp-label">${esc(t('set.track.charFields'))}</span>${CHARACTER_FIELDS.filter((f) => f !== 'name').map((f) => checkbox(`track.fields.${f}`, fieldLabel('character', f))).join('')}</div>
+      ${isTracked('character') ? `<div class="lp-track-group" data-role="char-fields"><span class="lp-label">${esc(t('set.track.charFields'))}</span>${cardCharFields().filter((f) => f !== 'name').map((f) => checkbox(`track.fields.${f}`, fieldLabel('character', f))).join('')}</div>
       <div class="lp-note">${esc(t('set.track.charFields.note'))}</div>` : ''}
       ${guestSettings()}`;
 

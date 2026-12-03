@@ -70,13 +70,19 @@ const DICT = {
         'quest.results': '已結算（{n}）',
         'quest.achievements': '成就（{n}）',
         'quest.activeEmpty': '目前沒有進行中的任務。',
+        'quest.profile': '📜 面板',
+        'quest.kindOther': '其他',
+        'quest.sinceStart': '比一開始 {d}',
+        'quest.stats': '📈 數值走勢',
+        'quest.changes': '🪜 修行變化',
+        'char.fromPanel.hint': '照最新的面板（🏮 修真模式）',
         'quest.resultsEmpty': '還沒有結算過的任務。',
         'quest.achievementsEmpty': '還沒有成就。',
         'quest.floor': '第 {n} 層',
-        'quest.due': '到 {date}',
-        'quest.left': '還剩 {n} 天',
-        'quest.dueToday': '今天到期',
-        'quest.overdue': '過期 {n} 天',
+        'quest.due': '限 {date}',
+        'quest.left': '尚餘 {n} 日',
+        'quest.dueToday': '今日到期',
+        'quest.overdue': '逾期 {n} 日',
         'set.xianxia': '🏮 修真模式（跟著這張角色卡）',
         'set.xianxia.note': '日期、時辰、地點直接讀回覆裡的狀態欄（[状态栏]…），時間用十二時辰；屬性面板、任務、成就不送去摘要，另外記在「任務」分頁，只給你看。曆法記得設成這張卡的（例如自訂：端月、杏月…，每月 30 天）；年份想寫成「天衍曆三七二一年」可以在「年份怎麼寫」填 {Y}。',
         'type.guest': '客人',
@@ -760,6 +766,9 @@ const DICT = {
         'tab.characters': '人物',
         'tab.items': '物件',
         'field.character.identity': '身份／職業',
+        'field.character.realm': '境界',
+        'field.character.root': '靈根',
+        'field.character.sect': '宗門／名分',
         'field.character.appearance': '外貌特徵',
         'field.character.outfit': '當前衣著',
         'field.item.quantity': '數量',
@@ -1544,13 +1553,19 @@ const DICT = {
         'quest.results': '已结算（{n}）',
         'quest.achievements': '成就（{n}）',
         'quest.activeEmpty': '目前没有进行中的任务。',
+        'quest.profile': '📜 面板',
+        'quest.kindOther': '其他',
+        'quest.sinceStart': '比一开始 {d}',
+        'quest.stats': '📈 数值走势',
+        'quest.changes': '🪜 修行变化',
+        'char.fromPanel.hint': '照最新的面板（🏮 修真模式）',
         'quest.resultsEmpty': '还没有结算过的任务。',
         'quest.achievementsEmpty': '还没有成就。',
         'quest.floor': '第 {n} 层',
-        'quest.due': '到 {date}',
-        'quest.left': '还剩 {n} 天',
-        'quest.dueToday': '今天到期',
-        'quest.overdue': '过期 {n} 天',
+        'quest.due': '限 {date}',
+        'quest.left': '尚余 {n} 日',
+        'quest.dueToday': '今日到期',
+        'quest.overdue': '逾期 {n} 日',
         'set.xianxia': '🏮 修真模式（跟着这张角色卡）',
         'set.xianxia.note': '日期、时辰、地点直接读回复里的状态栏（[状态栏]…），时间用十二时辰；属性面板、任务、成就不发去摘要，另外记在「任务」分页，只给你看。历法记得设成这张卡的（例如自定义：端月、杏月…，每月 30 天）；年份想写成「天衍历三七二一年」可以在「年份怎么写」填 {Y}。',
         'type.guest': '客人',
@@ -2234,6 +2249,9 @@ const DICT = {
         'tab.characters': '人物',
         'tab.items': '物件',
         'field.character.identity': '身份／职业',
+        'field.character.realm': '境界',
+        'field.character.root': '灵根',
+        'field.character.sect': '宗门／名分',
         'field.character.appearance': '外貌特征',
         'field.character.outfit': '当前衣着',
         'field.item.quantity': '数量',
@@ -3018,6 +3036,12 @@ const DICT = {
         'quest.results': 'Settled ({n})',
         'quest.achievements': 'Achievements ({n})',
         'quest.activeEmpty': 'No quests in progress.',
+        'quest.profile': '📜 Panel',
+        'quest.kindOther': 'Other',
+        'quest.sinceStart': '{d} since the start',
+        'quest.stats': '📈 Stats over time',
+        'quest.changes': '🪜 Cultivation changes',
+        'char.fromPanel.hint': 'From the latest panel (🏮 xianxia mode)',
         'quest.resultsEmpty': 'No settled quests yet.',
         'quest.achievementsEmpty': 'No achievements yet.',
         'quest.floor': 'Floor {n}',
@@ -3708,6 +3732,9 @@ Use exactly this format, wrapped in an HTML comment, with only JSON inside:
         'tab.characters': 'Characters',
         'tab.items': 'Items',
         'field.character.identity': 'Role / occupation',
+        'field.character.realm': 'Realm',
+        'field.character.root': 'Spiritual root',
+        'field.character.sect': 'Sect / standing',
         'field.character.appearance': 'Looks & features',
         'field.character.outfit': 'Current outfit',
         'field.item.quantity': 'Quantity',
@@ -4468,9 +4495,15 @@ Use exactly this format, wrapped in an HTML comment, with only JSON inside:
 
 export const LOCALE_NAMES = { 'zh-TW': '繁體中文', 'zh-CN': '简体中文', en: 'English' };
 
+/** 換說法（🏮 修真模式用，v0.13.78）：回傳字串就用它，undefined 照原本的。 */
+let overlay = null;
+export function setOverlay(fn) {
+    overlay = fn;
+}
+
 export function t(key, vars) {
     const locale = currentLocale();
-    let str = DICT[locale]?.[key] ?? DICT.en[key] ?? key;
+    let str = overlay?.(locale, key) ?? DICT[locale]?.[key] ?? DICT.en[key] ?? key;
     if (vars) {
         str = str.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m));
     }

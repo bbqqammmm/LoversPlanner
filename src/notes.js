@@ -7,7 +7,7 @@
 
 import { ctx, MODULE } from './util.js';
 import { t } from './i18n.js';
-import { CHARACTER_FIELDS, isTracked } from './settings.js';
+import { CHARACTER_FIELDS, XIANXIA_FIELDS, cardCharFields, isTracked } from './settings.js';
 import { getChat, getEntry, isAiMessage, saveChatSoon } from './chat.js';
 import { normDate, readDate } from './calendar.js';
 import { noteDates, storyToday } from './notedates.js';
@@ -31,7 +31,10 @@ const ID_PREFIX = { character: 'c', item: 'i', promise: 'p', todo: 't', guest: '
 
 /** 這一類記事要模型填、表單上顯示的欄位（客人的欄位是使用者自己定的）。 */
 export function typeFields(type) {
-    return type === 'guest' ? guestFieldKeys() : (NOTE_FIELDS[type] ?? []);
+    if (type === 'guest') return guestFieldKeys();
+    // 人物：修真的欄位只在修真模式出現（有資料的照樣顯示，見 fieldsOf）
+    if (type === 'character') return cardCharFields();
+    return NOTE_FIELDS[type] ?? [];
 }
 
 /** 舊版的欄位：資料還在就照樣顯示、可以編輯，但不再要求模型填。 */
@@ -42,6 +45,10 @@ export function fieldsOf(note) {
     const list = [...typeFields(note.type)];
     // 客人：欄位關掉了，舊資料照樣顯示。
     if (note.type === 'guest') for (const f of Object.keys(note.data ?? {})) if (!list.includes(f)) list.push(f);
+    // 關掉修真模式後，記過的境界、靈根、宗門照樣顯示
+    if (note.type === 'character') {
+        for (const f of [...XIANXIA_FIELDS].reverse()) if (!list.includes(f) && note.data?.[f]) list.splice(Math.max(1, list.indexOf('identity') + 1), 0, f);
+    }
     for (const f of LEGACY_FIELDS[note.type] ?? []) {
         if (note.data?.[f]) list.splice(Math.max(1, list.indexOf('relChar') + 1), 0, f);
     }

@@ -1912,3 +1912,11 @@ html.lp-techo-cloud.lp-theme-techo-blocks .lp-sum {
 /* 🏮 任務分頁（修真模式） */
 .lp-quest-head { display: block; margin: 12px 0 4px; }
 [data-role="quests"] .lp-floor-row.lp-unfolded .lp-floor-main { padding-left: 0; }
+.lp-quest-profile { display: flex; flex-direction: column; gap: 4px; }
+.lp-quest-kv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.9em; }
+.lp-quest-kv .lp-label { min-width: 3em; }
+.lp-quest-bar { flex: 0 0 80px; height: 6px; border-radius: 3px; background: var(--lp-border); overflow: hidden; }
+.lp-quest-bar > span { display: block; height: 100%; background: var(--lp-accent); }
+.lp-quest-item + .lp-quest-item { border-top: 1px dashed var(--lp-border); padding-top: 6px; }
+.lp-quest-item { display: flex; flex-direction: column; gap: 4px; }
+.lp-spark { color: var(--lp-accent); flex: none; vertical-align: middle; }

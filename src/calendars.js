@@ -11,7 +11,7 @@
 //   days      只記第幾天：故事沒寫日期時用
 // 西曆以外的，給模型的日期格式是「年-月-日」都寫數字（閏月寫「閏4」），「只記第幾天」只寫數字。
 
-import { getSettings, saveSettings } from './settings.js';
+import { getSettings, saveSettings, xianxiaCard } from './settings.js';
 import { currentLocale } from './i18n.js';
 import { characterKey } from './scope.js';
 import { LUNAR, LUNAR_FROM } from './lunardata.js';
@@ -339,7 +339,8 @@ function monthLabel(p, st) {
 }
 
 function dayText(p, st) {
-    return st.type === 'custom' ? `${p.d}日` : cnDay(p.d);
+    // 🏮 修真模式：自訂曆法也寫「初二」「十五」（v0.13.78）
+    return st.type === 'custom' && !(xianxiaCard() && p.d <= 30) ? `${p.d}日` : cnDay(p.d);
 }
 
 function yearText(y, st) {
@@ -371,6 +372,7 @@ export function cellLabel(iso, st = calStyle()) {
     const p = isoToParts(iso, st);
     if (!p) return '';
     if (st.type === 'lunar' || st.type === 'fixed30') return p.d === 1 ? cnMonth(p.m, p.leap) : cnDay(p.d);
+    if (st.type === 'custom' && xianxiaCard() && p.d <= 30) return p.d === 1 ? monthLabel(p, st) : cnDay(p.d);
     return String(p.d);
 }
 

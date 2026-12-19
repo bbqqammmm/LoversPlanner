@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.81',
+        new: {
+            'zh-TW': ['展開約定或待辦卡片即可選「永久刪除」。已打破的約定和已完成的項目也適用。核對標題後再確認，或按「取消」保留記事。'],
+            'zh-CN': ['展开约定或待办卡片即可选「永久删除」。已打破的约定和已完成的项目也适用。核对标题后再确认，或按「取消」保留记事。'],
+            en: ['Expand a promise or to-do and choose “Delete for good”, including for broken promises and completed entries. Check the title, then confirm or cancel to keep the entry.'],
+        },
+    },
+    {
         v: '0.13.80',
         new: {
             'zh-TW': ['📅 曆法模板（設定 › 行事曆最上面）：一張卡的曆法和修真模式設好後，取個名字存成模板；換別的卡、或同一張卡出了新版本，選一下就套上，不用再打一次年份、月份。另外內建一套「仙俠・月份別稱」（端月、杏月…臘月，每月 30 天）。'],

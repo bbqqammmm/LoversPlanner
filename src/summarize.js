@@ -51,7 +51,7 @@ export function onSummaryChange(fn) {
     listeners.add(fn);
 }
 
-function notify(index) {
+export function notify(index) {
     invalidateNotes();
     for (const fn of listeners) {
         try { fn(index); } catch (e) { console.error(LOG_PREFIX, e); }
@@ -331,7 +331,7 @@ export async function buildL1Prompt(index, { side = false } = {}) {
     // 小劇場（番外）：不算正文，另外附上，讓模型只挑有意義的收進回憶錄。
     const theater = !side && memoriesOn() && s.memories?.auto ? extractTheater(src.ai.mes) : '';
     // 只當參考的標籤（狀態欄）：抽出日期、時間、地點那幾行另外附上。
-    const ref = side ? '' : extractRef(src.ai.mes);
+    const ref = side ? '' : extractRef(src.ai.mes, undefined, index);
     // ⭐ 小劇場：整層都是番外，標明一下。
     const content = (side ? `${t('prompt.theaterLabel')}\n` : '') + parts.join('\n\n') + (theater ? `\n\n${t('prompt.theaterLabel')}\n${theater}` : '') + (ref ? `\n\n${t('prompt.refLabel')}\n${ref}` : '');
 
@@ -463,7 +463,7 @@ export function applyL1Result(index, parsed, { notesBefore, hash, by }) {
     if (blockOps.length) ops = [...blockOps, ...ops.filter((op) => !blockOps.some((o) => o.id === op.id && o.op === 'add'))];
     // 沒勾的欄位模型不會回報；沿用舊值，重新勾起來時資料還在。
     // 🏮 修真模式：日期、時辰、地點照這一層的狀態欄（有寫的才換）
-    const bar = xianxiaOn() ? statusScene(getChat()[index]?.mes ?? '', previousDate(index)) : null;
+    const bar = xianxiaOn() ? statusScene(index, previousDate(index)) : null;
     if (bar) parsed = { ...parsed, time: bar.time || parsed.time, location: bar.location || parsed.location };
     const keep = (key, field) => (isTracked(key) ? parsed[field] : (prev?.[field] ?? parsed[field]));
     // 摘要途中原文被改的話，hash 對不上，會自動顯示成「過期」。

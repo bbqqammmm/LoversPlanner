@@ -257,6 +257,12 @@ function parseCode(text, st) {
     return { y: m[1] ? Number(m[1]) : null, m: Number(m[3]), d: Number(m[5]), leap: Boolean(m[2] || m[4]) };
 }
 
+const MONTH_TRAD = '蘭陽臘閏鳳葉蓮風麥穀梔蘆龍鳥獸華獻氣靈開歲舊紅綠藍黃銀鐵寶劍聖樂', MONTH_SIMP = '兰阳腊闰凤叶莲风麦谷栀芦龙鸟兽华献气灵开岁旧红绿蓝黄银铁宝剑圣乐';
+/** 月份名稱比對用：繁體字換成簡體（一個字換一個字，長度不變）。 */
+function foldMonth(s) {
+    return [...s].map((c) => { const i = MONTH_TRAD.indexOf(c); return i === -1 ? c : MONTH_SIMP[i]; }).join('');
+}
+
 /** 文字寫法：「天啟三年三月初五」「三月初五」「閏四月廿三」「晨露月12日」「第3年寒雪月十二」。 */
 function parseText(text, st) {
     let s = String(text).trim().replace(/\s+/g, '');
@@ -277,10 +283,12 @@ function parseText(text, st) {
     const names = monthNames(st);
     if (names) {
         const sorted = names.map((n, k) => ({ n, k })).sort((a, b) => b.n.length - a.n.length);
-        const hit = sorted.find((x) => s.includes(x.n));
+        // 卡寫簡體、曆法設繁體（兰月／蘭月）也要對得上
+        const plain = foldMonth(s);
+        const hit = sorted.find((x) => plain.includes(foldMonth(x.n)));
         if (hit) {
             m = hit.k + 1;
-            rest = s.slice(s.indexOf(hit.n) + hit.n.length);
+            rest = s.slice(plain.indexOf(foldMonth(hit.n)) + hit.n.length);
         }
     }
     if (m === null) {
@@ -290,7 +298,7 @@ function parseText(text, st) {
         leap = Boolean(mm[1]);
         rest = s.slice(mm.index + mm[0].length);
     }
-    const dm = rest.match(/^(初[一二三四五六七八九十]|廿[一二三四五六七八九]?|卅|三十|二十|[一二三四五六七八九十]{1,3}|\d{1,2})[日號号]?/);
+    const dm = rest.match(/^(初[一二三四五六七八九十]|廿[一二三四五六七八九]?|卅|[一二三四五六七八九十]{1,3}|\d{1,2})[日號号]?/);
     if (!dm) return null;
     const d = parseCn(dm[1]);
     if (!(m >= 1) || !(d >= 1)) return null;

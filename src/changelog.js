@@ -9,6 +9,14 @@ import { VERSION } from './version.js';
 
 export const CHANGES = [
     {
+        v: '0.13.82',
+        fix: {
+            'zh-TW': ['🏮 修真模式讀得到變數卡的日期了：有些卡（例如合歡宗 10.0）的狀態欄是照變數畫的，訊息裡沒有字，日期、時辰、地點以前只能靠模型猜。現在直接讀那一層的變數；已經摘要好的樓層，打開聊天就會自動改成正確的日期（不呼叫模型；你自己寫過的摘要不動）。', '🏮 任務分頁認得一行寫完的 [新任务]，也會讀變數裡進行中的任務。', '📅 故事日期寫成「二十一」到「二十九」時，不再被記成二十日；月份名稱繁簡不同（卡寫「兰月」、曆法設「蘭月」）也對得上。'],
+            'zh-CN': ['🏮 修真模式读得到变量卡的日期了：有些卡（例如合欢宗 10.0）的状态栏是照变量画的，消息里没有字，日期、时辰、地点以前只能靠模型猜。现在直接读那一层的变量；已经摘要好的楼层，打开聊天就会自动改成正确的日期（不调用模型；你自己写过的摘要不动）。', '🏮 任务分页认得一行写完的 [新任务]，也会读变量里进行中的任务。', '📅 故事日期写成「二十一」到「二十九」时，不再被记成二十日；月份名称繁简不同（卡写「蘭月」、历法设「兰月」）也对得上。'],
+            en: ['🏮 Xianxia mode can read dates from variable-driven cards: some cards draw the status bar from variables and write nothing in the message, so date, double-hour and place used to be guessed. They are now read from each floor’s variables, and floors already summarised are corrected when you open the chat (no model calls; summaries you wrote yourself are left alone).', '🏮 The Quests tab understands one-line [新任务] blocks and reads ongoing quests from the variables.', '📅 Story dates written 二十一 to 二十九 are no longer recorded as the 20th, and month names match across Traditional and Simplified Chinese.'],
+        },
+    },
+    {
         v: '0.13.81',
         new: {
             'zh-TW': ['展開約定或待辦卡片即可選「永久刪除」。已打破的約定和已完成的項目也適用。核對標題後再確認，或按「取消」保留記事。'],

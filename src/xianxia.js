@@ -4,6 +4,7 @@
 //   1. 日期、時辰、地點直接讀回覆最後的狀態欄（[状态栏]天衍历三七二一年｜桃月初二｜春｜未时｜某某山·望风亭｜…[/状态栏]），
 //      不靠模型猜；模型回報的只在這一層沒有狀態欄時才用。
 //   2. 屬性面板（[女修日常]…）、新任務、任務結算、【成就：…】不送去摘要。
+//      變數卡（合歡宗 10.0 起）不把狀態欄寫進訊息，日期存在 MVU 變數裡：訊息裡沒有狀態欄時改讀那一層的變數（mvu.js，v0.13.82）。
 //   3. 任務和成就另外記在「任務」分頁，只給人看，不送給模型（使用者：「只記下不發給模型」）。
 // 任務簿不另外存：每次從聊天裡的回覆讀出來，重新生成、swipe、刪掉樓層都自動跟著變。
 
@@ -12,6 +13,7 @@ import { setOverlay } from './i18n.js';
 import { characterKey } from './scope.js';
 import { aiIndices, getChat, getEntry } from './chat.js';
 import { addDays, calendarOn, daysBetween, entryDate, readDate } from './calendar.js';
+import { dayText, floorVars, varsBar } from './mvu.js';
 
 /** 這張卡有沒有開修真模式。 */
 export function xianxiaOn() {
@@ -73,6 +75,8 @@ export function stripPanels(text) {
     let out = String(text ?? '');
     const drop = blocksIn(out).filter((b) => isStatusName(b.name) || isPanelName(b.name));
     for (const b of drop.reverse()) out = out.slice(0, b.start) + out.slice(b.end);
+    // 變數卡：更新變數的那一段（_.set('灵石', 100, 130);…）不是正文
+    out = out.replace(/<UpdateVariable>[\s\S]*?(?:<\/UpdateVariable>|$)/gi, '').replace(/<StatusPlaceHolderImpl\s*\/?>/gi, '');
     return out.replace(/【\s*成就\s*[：:][^】]*】/g, '').replace(/\n{3,}/g, '\n\n');
 }
 
@@ -128,16 +132,21 @@ export function readStatusBar(mes) {
     return { dateText, time: time.slice(0, 30), place: place.slice(0, 60), season };
 }
 
+/** 第 index 層的狀態欄：訊息裡有寫就讀訊息，沒有就讀那一層的變數。 */
+export function floorBar(index) {
+    return readStatusBar(getChat()[index]?.mes ?? '') ?? varsBar(index);
+}
+
 /** 這一層的時間、地點、日期（照狀態欄）。prev：上一個日期（沒寫年時用）。沒有狀態欄回傳 null。 */
-export function statusScene(mes, prev = '') {
-    const bar = readStatusBar(mes);
+export function statusScene(index, prev = '') {
+    const bar = floorBar(index);
     if (!bar) return null;
     return { time: bar.time, location: bar.place, date: bar.dateText ? readDate(bar.dateText, prev) : '' };
 }
 
 /** 給摘要模型的參考（日期、時辰、地點），讓摘要裡寫的時間也對。 */
-export function statusRef(mes) {
-    const bar = readStatusBar(mes);
+export function statusRef(mes, index = -1) {
+    const bar = readStatusBar(mes) ?? (index >= 0 ? varsBar(index) : null);
     if (!bar) return '';
     return [
         bar.dateText ? `日期: ${bar.dateText}` : '',
@@ -148,12 +157,39 @@ export function statusRef(mes) {
 
 // ===== 任務、成就 =====
 
-const KIND = '主线|主線|支线|支線|日常|宗门差事|宗門差事|宗门任务|宗門任務|隐藏任务|隱藏任務|奇遇|悬赏|懸賞|师门任务|師門任務';
+const KIND = '主线|主線|支线|支線|节日限定|節日限定|日常|宗门差事|宗門差事|宗门任务|宗門任務|隐藏任务|隱藏任務|奇遇|悬赏|懸賞|师门任务|師門任務';
 const HEAD_RE = new RegExp(`^[^\\p{L}\\p{N}]*(${KIND})\\s*(?:[：:]\\s*(.*))?$`, 'u');
 const FIELD_RE = /^[^\p{L}\p{N}]*(目标|目標|完美|奖励|獎勵|时限|時限|惩罚|懲罰|系统|系統|进度|進度|要求|条件|條件|备注|備註|地点|地點)\s*[：:]\s*(.*)$/u;
 /** 欄位名稱統一成這幾個（簡繁一樣）。 */
 const FIELD_NAME = { 目標: '目标', 獎勵: '奖励', 時限: '时限', 懲罰: '惩罚', 系統: '系统', 進度: '进度', 條件: '条件', 備註: '备注', 地點: '地点' };
-const KIND_NAME = { 主線: '主线', 支線: '支线', 宗門差事: '宗门差事', 宗門任務: '宗门任务', 隱藏任務: '隐藏任务', 懸賞: '悬赏', 師門任務: '师门任务' };
+const KIND_NAME = { 主線: '主线', 支線: '支线', 節日限定: '节日限定', 宗門差事: '宗门差事', 宗門任務: '宗门任务', 隱藏任務: '隐藏任务', 懸賞: '悬赏', 師門任務: '师门任务' };
+
+const ONE_LINE = ['目标', '完美', '奖励', '时限', '惩罚', '系统'];
+const isBlank = (v) => !v || /^[无無]$/.test(v);
+
+/** 一行寫完的任務：「主线｜標題｜目標｜完美｜獎勵｜時限｜懲罰｜系統的話」（沒有的寫「无」）。不是這種回傳 null。 */
+function oneLineTask(line) {
+    const seg = line.split(/[｜|]/).map((x) => x.trim());
+    if (seg.length < 4 || !seg[1] || !new RegExp(`^(?:${KIND})$`).test(seg[0])) return null;
+    const fields = {};
+    ONE_LINE.forEach((k, i) => { if (!isBlank(seg[i + 2])) fields[k] = seg[i + 2]; });
+    return { kind: KIND_NAME[seg[0]] ?? seg[0], title: seg[1], fields };
+}
+
+/** 變數裡進行中的任務（{ 標題: { 类型, 目标, …, 发布日 } }）；那一層沒有變數回傳 null。date：接任務那天（算期限用）。 */
+function varTasks(index) {
+    const tasks = floorVars(index)?.任务;
+    if (!tasks || typeof tasks !== 'object' || Array.isArray(tasks)) return null;
+    return Object.entries(tasks).filter(([title, x]) => title && x && typeof x === 'object').map(([title, x]) => {
+        const fields = {};
+        for (const k of ONE_LINE) {
+            const v = String(x[k === '系统' ? '系统的话' : k] ?? '').trim();
+            if (!isBlank(v)) fields[k] = v;
+        }
+        const day = dayText(x.发布日);
+        return { kind: KIND_NAME[x.类型] ?? (x.类型 || '支线'), title, fields, ...(day ? { date: readDate(day), when: day } : {}) };
+    });
+}
 
 /** 一段文字裡的任務：[{ kind, title, fields: { 目标, 完美, 奖励, 时限, 惩罚… } }]。 */
 export function parseTasks(text) {
@@ -162,6 +198,12 @@ export function parseTasks(text) {
     for (const raw of String(text ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').split('\n')) {
         const line = raw.trim();
         if (!line) continue;
+        const one = oneLineTask(line);
+        if (one) {
+            out.push(one);
+            cur = null;
+            continue;
+        }
         const head = line.match(HEAD_RE);
         if (head) {
             cur = { kind: KIND_NAME[head[1]] ?? head[1], title: (head[2] ?? '').trim(), fields: {} };
@@ -246,10 +288,10 @@ export function parseLimit(text) {
 }
 
 /** 一層的日期（裡面的寫法）：先看摘要記的，沒有就讀狀態欄。 */
-function floorDate(i, mes) {
+function floorDate(i) {
     const d = calendarOn() ? entryDate(getEntry(i)) : '';
     if (d) return d;
-    const bar = readStatusBar(mes);
+    const bar = floorBar(i);
     return bar?.dateText ? readDate(bar.dateText) : '';
 }
 
@@ -270,11 +312,13 @@ export function questBook() {
     let today = '';
     for (const i of aiIndices()) {
         const mes = chat[i]?.mes ?? '';
-        if (!/[\[【<]/.test(mes)) continue;
+        const own = varTasks(i);
+        if (!own && !/[\[【<]/.test(mes)) continue;
         const f = parseFloor(mes);
-        const bar = readStatusBar(mes);
+        if (own) f.panel = own;
+        const bar = floorBar(i);
         const when = bar ? [bar.dateText, bar.time].filter(Boolean).join(' ') : '';
-        const date = f.panel || f.fresh.length || f.results.length || f.achievements.length || bar ? floorDate(i, mes) : '';
+        const date = f.panel || f.fresh.length || f.results.length || f.achievements.length || bar ? floorDate(i) : '';
         if (date) today = date;
         const at = { index: i, when, date };
         if (f.panel) snap = { ...at, tasks: f.panel };
@@ -291,7 +335,7 @@ export function questBook() {
     for (const x of snap?.tasks ?? []) {
         // 面板上常常只寫目標、時限；接任務那時候的完美條件、獎勵補上
         const first = [...fresh].reverse().find((f) => f.title === x.title && f.index <= snap.index);
-        active.push({ ...x, fields: { ...(first?.fields ?? {}), ...x.fields }, index: snap.index, when: snap.when, date: snap.date });
+        active.push({ ...x, fields: { ...(first?.fields ?? {}), ...x.fields }, index: snap.index, when: x.when || snap.when, date: x.date || snap.date });
     }
     for (const x of fresh) if (x.index > (snap?.index ?? -1) && !active.some((a) => a.title === x.title)) active.push(x);
     const list = active.filter((x) => !done(x)).map((x) => ({ ...x, ...deadline(x, today) }));
@@ -431,7 +475,7 @@ export function panelCardFields() {
 }
 
 /** 任務種類的排序：主線、支線、宗門差事…其他。 */
-export const KIND_ORDER = ['主线', '支线', '宗门差事', '宗门任务', '师门任务', '日常', '奇遇', '悬赏', '隐藏任务'];
+export const KIND_ORDER = ['主线', '支线', '节日限定', '宗门差事', '宗门任务', '师门任务', '日常', '奇遇', '悬赏', '隐藏任务'];
 export function kindRank(kind) {
     const i = KIND_ORDER.indexOf(kind);
     return i === -1 ? KIND_ORDER.length : i;

@@ -23,6 +23,7 @@ import { initSent } from './src/sent.js';
 import { initEggs } from './src/eggs.js';
 import { initAutoBackup } from './src/autobackup.js';
 import { initBundle } from './src/bundle.js';
+import { initSceneSync, scheduleSceneSync } from './src/mvusync.js';
 import { initErrorLog } from './src/errlog.js';
 
 function onSettingChanged(path) {
@@ -30,6 +31,8 @@ function onSettingChanged(path) {
     // 這些設定會改變聊天畫面上摘要區塊的樣子或提示。
     if (['language', 'enabled', 'summary.mode', 'hide.markHidden'].includes(path) || path.startsWith('track.') || path.startsWith('calendar.')) renderAllBlocks();
     if (path === 'enabled') clearInjection();
+    // 開了修真模式、換了曆法：變數卡已經摘要的樓層照新設定對一次日期
+    if (path === 'enabled' || path.startsWith('calendar.')) scheduleSceneSync();
     // 用酒館的隱藏標起舊樓層：開關或停用時馬上同步（關掉就全部取消）。
     if (path === 'hide.stHide' || path === 'enabled') {
         syncStHide();
@@ -66,6 +69,7 @@ async function start() {
     initBundle();
     initAutoBackup();
     initMessageBlocks();
+    initSceneSync();
     renderAllBlocks();
     initUpdateWatch();
     // 啟動時已經開著的聊天，也走一次「打開聊天」的流程。

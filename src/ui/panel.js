@@ -5450,6 +5450,7 @@ function onChange(e) {
     // 🏮 修真模式（跟著角色卡）
     if (el.dataset && 'xianxia' in el.dataset) {
         setXianxia(el.checked);
+        hooks.onSettingChanged('calendar.xianxia', el.checked);
         render();
         return;
     }
@@ -5458,6 +5459,7 @@ function onChange(e) {
         const tpl = calTemplates().find((x) => x.id === el.value);
         if (tpl && applyCalTemplate(tpl.id)) {
             invalidateNotes();
+            hooks.onSettingChanged('calendar.style');
             toast(t('set.cal.tpl.applied', { name: tpl.name }), 'success');
         }
         render();
@@ -5467,6 +5469,7 @@ function onChange(e) {
     if (el.dataset?.calStyle) {
         const k = el.dataset.calStyle;
         setCalStyle({ [k]: k === 'monthDays' ? Number(el.value) || 30 : el.value });
+        hooks.onSettingChanged('calendar.style');
         render();
         return;
     }

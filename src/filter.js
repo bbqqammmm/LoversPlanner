@@ -198,9 +198,9 @@ function linesOf(text) {
  * 「參考」標籤裡要抽的那幾行（例如 time: 2025/03/05 晚上、地點：海邊）。沒有就回傳 ''。
  * 每個值最多 80 字，同樣的只留一次。
  */
-export function extractRef(text, rules = getSettings().filter) {
-    // 🏮 修真模式：狀態欄的日期、時辰、地點一定附上
-    const bar = xianxiaOn() ? statusRef(text) : '';
+export function extractRef(text, rules = getSettings().filter, index = -1) {
+    // 🏮 修真模式：狀態欄的日期、時辰、地點一定附上（index：第幾層；變數卡要靠它讀那一層的變數）
+    const bar = xianxiaOn() ? statusRef(text, index) : '';
     const rest = refLines(text, rules);
     return [bar, rest].filter(Boolean).join('\n');
 }

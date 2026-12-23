@@ -89,7 +89,8 @@ export function isOldCalendar(entry) {
     // v0.13.68 換的曆法沒記下換的時間：裡面的日期落在 2010 年以後的，是照現實的今天用西曆記的
     // （西曆以外的曆法，故事的日期在裡面都從 2001 年算起，正常的故事不會跑到那麼後面）
     if (!st.since) return String(entry.date).slice(0, 4) >= '2010';
-    return Number(entry.at ?? 0) < st.since;
+    // dateAt：日期後來照變數補過的時間（mvusync.js）
+    return Number(entry.dateAt ?? entry.at ?? 0) < st.since;
 }
 
 /** 換曆法之前摘要、有日期的樓層（行事曆上方提示重做）。 */

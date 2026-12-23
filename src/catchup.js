@@ -88,7 +88,7 @@ export function planCatchup({ from, to, fineFrom, block }) {
     const raw = (i) => {
         const src = floorSource(i);
         const texts = [...(withUser ? src.users.map((u) => u.mes) : []), chat[i]?.mes ?? ''];
-        return estimateTokens([...texts.map((x) => cleanForSummary(x)), extractRef(chat[i]?.mes ?? '')].join('\n'));
+        return estimateTokens([...texts.map((x) => cleanForSummary(x)), extractRef(chat[i]?.mes ?? '', undefined, i)].join('\n'));
     };
     const tokens = list.reduce((n, i) => n + raw(i), 0) + (coarse.length + fine.length) * PROMPT_OVERHEAD;
     return { coarse, fine, floors: list.length, calls: coarse.length + fine.length, tokens };
@@ -376,7 +376,7 @@ async function buildPrompt(indices) {
     const theater = keep ? indices.map((i) => extractTheater(chat[i].mes)).filter(Boolean).join('\n\n') : '';
     // 只當參考的標籤：每層一行（第幾樓＋抽出來的日期、時間、地點）。
     const ref = indices.map((i) => {
-        const lines = extractRef(chat[i].mes);
+        const lines = extractRef(chat[i].mes, undefined, i);
         return lines ? `#${i} ${lines.split('\n').join('；')}` : '';
     }).filter(Boolean).join('\n');
     const content = parts.join('\n\n') + (theater ? `\n\n${t('prompt.theaterLabel')}\n${theater}` : '') + (ref ? `\n\n${t('prompt.refLabel')}\n${ref}` : '');
@@ -422,7 +422,7 @@ export async function runCoarse(indices, existing = null) {
         const location = lastPart(parsed.location);
         for (const i of indices) {
             // 🏮 修真模式：每一層照自己的狀態欄
-            const bar = xianxiaOn() ? statusScene(getChat()[i]?.mes ?? '') : null;
+            const bar = xianxiaOn() ? statusScene(i) : null;
             setEntry(i, {
                 v: 2, status: 'ok', coarse: true, time: bar?.time || time, location: bar?.location || location, characters: parsed.characters,
                 summary: '', ops: i === last ? ops : [], hash: floorSource(i).hash, at,
